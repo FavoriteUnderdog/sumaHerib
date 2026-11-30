@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es" data-config="oculta" data-menu="oculta" data-estadistica="oculta" data-cronometro="oculta" data-contar="oculta" data-conteo="oculta">
+<head>
+    <link rel="icon" type="image/x-icon" href="images/iconosinbg.png">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark light">
+    <title>Aprender Sumas y Restas</title>
+    <script>
+        (function(){
+            let tema = "dark";
+            let ayuda = "oculta";
+            let cronometro = "oculta";
+
+            try{
+                const guardadoTema = localStorage.getItem("tema");
+                if(guardadoTema === "dark" || guardadoTema === "light"){
+                    tema = guardadoTema;
+                }
+                ayuda = localStorage.getItem("ayuda") === "visible"
+                    ? "visible"
+                    : "oculta";
+
+                cronometro = localStorage.getItem("cronometro") === "visible"
+                    ? "visible"
+                    : "oculta";
+            }catch(e){}
+
+            document.documentElement.setAttribute("data-theme", tema);
+            document.documentElement.setAttribute("data-ayuda", ayuda);
+            document.documentElement.setAttribute("data-cronometro", cronometro);
+        })();
+    </script>
+    <link rel="stylesheet" href="csssuma.css?v=9">
+</head>
+<body>
+
+    <div id="fondoMenu" class="fondo-menu"></div>
+
+    <aside id="menuLateral" class="menu-lateral" aria-label="Menú principal">
+        <div class="menu-cabecera">
+            <h2>Menú</h2>
+            <button id="btnCerrarMenu" class="btn-cerrar-menu" type="button" aria-label="Cerrar menú">×</button>
+        </div>
+
+        <div class="menu-seccion">
+            <button id="btnTema" class="btn-tema" type="button">Modo claro</button>
+        </div>
+
+        <div class="menu-seccion">
+            <button id="btnEstadistica" class="btn-estadistica" type="button" aria-expanded="false" aria-controls="panelEstadistica">Estadística</button>
+
+            <div id="panelEstadistica" class="panel-estadistica">
+                <ul id="listaEstadisticas" class="lista-estadisticas"></ul>
+            </div>
+        </div>
+
+        <div class="menu-seccion">
+            <button id="btnCronometro" class="btn-cronometro switch-cronometro" type="button" role="switch" aria-checked="true" aria-controls="cronometro">
+                <span class="switch-etiqueta">Ocultar tiempo</span>
+                <span class="switch-pista" aria-hidden="true"><span class="switch-boton"></span></span>
+            </button>
+        </div>
+
+        <div class="menu-seccion">
+            <button id="btnContar" class="btn-contar" type="button" aria-expanded="false" aria-controls="opcionesContar">Contar en saltos</button>
+
+            <div id="opcionesContar" class="opciones-contar">
+                <button class="btn-opcion-contar" type="button" data-paso="2">De 2 en 2</button>
+                <button class="btn-opcion-contar" type="button" data-paso="3">De 3 en 3</button>
+                <button class="btn-opcion-contar" type="button" data-paso="4">De 4 en 4</button>
+                <button class="btn-opcion-contar" type="button" data-paso="5">De 5 en 5</button>
+            </div>
+        </div>
+    </aside>
+
+    <div class="contenedor">
+        <div class="barra-superior">
+            <button id="btnMenu" class="btn-menu" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menuLateral">
+                <span class="raya"></span>
+                <span class="raya"></span>
+                <span class="raya"></span>
+            </button>
+            <button id="btnOperacion" class="btn-operacion" type="button">Suma</button>
+        </div>
+
+        <img src="images/iconosinbg.png" height="60px" width="60px" alt="Foto de Herib" class="foto-herib">
+        <h1 id="titulo">➕ Aprender a Sumar</h1>
+
+        <div class="configuracion">
+            <label for="minimo">
+                Número mínimo:
+                <input type="number" id="minimo" value="1" min="0" max="20" step="1">
+            </label>
+
+            <label for="maximo">
+                Número máximo:
+                <input type="number" id="maximo" value="10" min="0" max="20" step="1">
+            </label>
+
+            <label for="cantidad">
+                Cantidad de ejercicios:
+                <input type="number" id="cantidad" value="10" min="1" max="100" step="1">
+            </label>
+
+            <button id="btnGenerar">Nueva sesión</button>
+        </div>
+
+        <div class="barra-progreso">
+            <div id="progreso" aria-live="polite" aria-atomic="true"></div>
+            <span id="cronometro" aria-hidden="true">Tiempo: 0:00</span>
+        </div>
+
+        <div class="ejercicio">
+            <span id="n1">0</span>
+            <span id="operador">+</span>
+            <span id="n2">0</span>
+            <span>=</span>
+
+            <input
+                type="number"
+                id="respuesta"
+                placeholder="Respuesta"
+                autocomplete="off">
+        </div>
+
+        <button id="btnComprobar">Comprobar</button>
+
+        <div id="mensaje" aria-live="polite" aria-atomic="true"></div>
+
+        <button id="btnAyuda" class="btn-ayuda" type="button">Mostrar ayuda visual</button>
+
+        <div id="ayudaVisual">
+            <h2>Ayuda visual</h2>
+
+            <div class="grafico">
+                <div>
+                    <h3 id="tituloGrupo1">Primer número</h3>
+                    <div id="grupo1" class="puntos"></div>
+                </div>
+
+                <div>
+                    <h3 id="tituloGrupo2">Segundo número</h3>
+                    <div id="grupo2" class="puntos"></div>
+                </div>
+            </div>
+        </div>
+
+        <button id="btnConfigAvanzada" class="btn-config-avanzada" type="button" aria-expanded="false" aria-controls="configAvanzada">Configuración avanzada</button>
+
+        <div id="configAvanzada" class="config-avanzada">
+            <h2>Configuración avanzada</h2>
+
+            <label class="opcion-fija">
+                <input type="checkbox" id="chkAvanzada">
+                Usar configuración avanzada
+            </label>
+
+            <fieldset class="operando">
+                <legend id="tituloOperando1">Primer sumando</legend>
+                <div class="campos-fijos">
+                    <label for="modo1">
+                        Modo
+                        <select id="modo1">
+                            <option value="aleatorio">Aleatorio</option>
+                            <option value="fijo">Fijo</option>
+                            <option value="lista">Lista</option>
+                        </select>
+                    </label>
+
+                    <label for="valor1" id="campoValor1">
+                        <span id="etiquetaValor1">Número fijo:</span>
+                        <input type="text" id="valor1" value="8" inputmode="numeric" placeholder="8">
+                    </label>
+                </div>
+            </fieldset>
+
+            <fieldset class="operando">
+                <legend id="tituloOperando2">Segundo sumando</legend>
+                <div class="campos-fijos">
+                    <label for="modo2">
+                        Modo
+                        <select id="modo2">
+                            <option value="aleatorio">Aleatorio</option>
+                            <option value="fijo">Fijo</option>
+                            <option value="lista">Lista</option>
+                        </select>
+                    </label>
+
+                    <label for="valor2" id="campoValor2">
+                        <span id="etiquetaValor2">Números (separados por comas):</span>
+                        <input type="text" id="valor2" value="3, 4, 2" inputmode="numeric" placeholder="3, 4, 2">
+                    </label>
+                </div>
+            </fieldset>
+
+            <p class="pista-fija">Aleatorio usa el rango básico. Fijo usa un número. Lista se repite en orden hasta completar la cantidad.</p>
+
+            <p id="avisoAvanzada" aria-live="polite"></p>
+
+            <button id="aplicarAvanzada" type="button">Aplicar configuración avanzada</button>
+        </div>
+
+    </div>
+
+    <div id="fondoConteo" class="fondo-conteo"></div>
+
+    <div id="ventanaContar" class="ventana-contar" role="dialog" aria-modal="true" aria-labelledby="tituloContar" aria-describedby="estadoContar" tabindex="-1">
+        <h2 id="tituloContar">Contar de 2 en 2</h2>
+        <p id="secuenciaContar" aria-live="polite" aria-atomic="true">2</p>
+        <p id="estadoContar">Pulsa espacio para continuar hasta 100.</p>
+
+        <div class="acciones-conteo">
+            <button id="btnContarSiguiente" type="button">Siguiente</button>
+            <button id="btnContarSalir" class="btn-salir" type="button">Salir</button>
+        </div>
+    </div>
+
+    <script src="jssuma.js?v=8"></script>
+
+</body>
+</html>
