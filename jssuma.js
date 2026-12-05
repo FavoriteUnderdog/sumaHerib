@@ -72,12 +72,18 @@
     const btnCerrarMenu = document.getElementById("btnCerrarMenu");
     const fondoMenu = document.getElementById("fondoMenu");
     const btnEstadistica = document.getElementById("btnEstadistica");
-    const btnCronometro = document.getElementById("btnCronometro");
+    const panelEstadistica = document.getElementById("panelEstadistica");
     const listaEstadisticas = document.getElementById("listaEstadisticas");
     const btnTema = document.getElementById("btnTema");
     const btnAyuda = document.getElementById("btnAyuda");
     const btnGenerar = document.getElementById("btnGenerar");
     const btnComprobar = document.getElementById("btnComprobar");
+    const bloqueEjercicio = document.getElementById("bloqueEjercicio");
+    const etiquetaSesion = document.getElementById("etiquetaSesion");
+    const btnAbortar = document.getElementById("btnAbortar");
+    const btnVolver = document.getElementById("btnVolver");
+    const avisoInicio = document.getElementById("avisoInicio");
+    const ayudaVisual = document.getElementById("ayudaVisual");
     const btnConfigAvanzada = document.getElementById("btnConfigAvanzada");
     const chkAvanzada = document.getElementById("chkAvanzada");
     const tituloOperando1 = document.getElementById("tituloOperando1");
@@ -483,6 +489,8 @@
 
         if(visible){
             btnCerrarMenu.focus();
+        }else if(estadisticaVisible()){
+            aplicarEstadistica(false);
         }
     }
 
@@ -575,6 +583,27 @@
         return document.documentElement.getAttribute("data-estadistica") === "visible";
     }
 
+    function posicionarEstadistica(){
+
+        const rect = btnEstadistica.getBoundingClientRect();
+        const separacion = 8;
+        const margen = 10;
+        const ancho = panelEstadistica.offsetWidth;
+        const alto = panelEstadistica.offsetHeight;
+
+        let top = rect.bottom + separacion;
+
+        if(top + alto > window.innerHeight - margen){
+            top = Math.max(margen, rect.top - alto - separacion);
+        }
+
+        let left = Math.min(rect.left, window.innerWidth - ancho - margen);
+        left = Math.max(margen, left);
+
+        panelEstadistica.style.top = top + "px";
+        panelEstadistica.style.left = left + "px";
+    }
+
     function aplicarEstadistica(visible){
 
         document.documentElement.setAttribute(
@@ -583,45 +612,83 @@
         );
 
         btnEstadistica.setAttribute("aria-expanded", visible ? "true" : "false");
-    }
 
-    function cronometroVisible(){
-
-        return document.documentElement.getAttribute("data-cronometro") !== "oculta";
-    }
-
-    function aplicarCronometro(visible){
-
-        document.documentElement.setAttribute(
-            "data-cronometro",
-            visible ? "visible" : "oculta"
-        );
-
-        btnCronometro.setAttribute(
-            "aria-checked",
-            visible ? "false" : "true"
-        );
-    }
-
-    function sesionEnCurso(){
-
-        return totalEjercicios > 0 && ejerciciosResueltos < totalEjercicios;
-    }
-
-    function actualizarMedicionCronometro(){
-
-        if(cronometroVisible() && sesionEnCurso()){
-            iniciarCronometro();
-        }else{
-            reiniciarCronometro();
+        if(visible){
+            posicionarEstadistica();
         }
     }
 
-    function guardarCronometro(visible){
+    function mostrarAvisoInicio(texto){
 
-        try{
-            localStorage.setItem("cronometro", visible ? "visible" : "oculta");
-        }catch(e){}
+        avisoInicio.textContent = texto;
+        avisoInicio.className = "aviso-inicio incorrecto";
+    }
+
+    function mostrarInicio(enfocar){
+
+        document.documentElement.setAttribute("data-vista", "inicio");
+
+        aplicarMenu(false);
+        aplicarEstadistica(false);
+        aplicarOpcionesContar(false);
+
+        if(enfocar){
+            btnGenerar.focus();
+        }
+    }
+
+    function mostrarSesion(){
+
+        document.documentElement.setAttribute("data-vista", "sesion");
+
+        aplicarMenu(false);
+        aplicarEstadistica(false);
+        aplicarOpcionesContar(false);
+    }
+
+    function actualizarEtiquetaSesion(){
+
+        ponerTexto(etiquetaSesion, operacion === "suma" ? "Suma" : "Resta");
+    }
+
+    function prepararSesionUI(){
+
+        bloqueEjercicio.hidden = false;
+        btnComprobar.hidden = false;
+        btnAyuda.hidden = false;
+        ayudaVisual.hidden = false;
+        cronometro.hidden = false;
+        btnAbortar.hidden = false;
+        btnVolver.hidden = true;
+
+        mensaje.textContent = "";
+        mensaje.className = "";
+        progreso.textContent = "";
+
+        actualizarEtiquetaSesion();
+        reiniciarCronometro();
+    }
+
+    function volverAlInicio(enfocar){
+
+        if(temporizador !== null){
+            clearTimeout(temporizador);
+            temporizador = null;
+        }
+
+        detenerCronometro();
+        reiniciarCronometro();
+
+        bloqueado = false;
+        totalEjercicios = 0;
+        ejerciciosResueltos = 0;
+        aciertos = 0;
+
+        mensaje.textContent = "";
+        mensaje.className = "";
+        progreso.textContent = "";
+
+        mostrarInicio(enfocar);
     }
 
     function leerSesionesGuardadas(){
@@ -689,7 +756,7 @@
                 (sesion.operacion === "suma" ? "Suma" : "Resta") +
                 " · " + sesion.ejercicios + " ejercicios" +
                 " · " + (sesion.tiempo
-                    ? "Tiempo: " + sesion.tiempo
+                    ? sesion.tiempo
                     : "Sin medir");
 
             listaEstadisticas.appendChild(item);
@@ -727,6 +794,7 @@
             btnOperacion.setAttribute("aria-label", btnOperacion.title);
         }
 
+        actualizarEtiquetaSesion();
         cargarCamposAvanzada();
     }
 
@@ -758,7 +826,7 @@
 
         ponerTexto(
             cronometro,
-            "Tiempo: " + formatearTiempo(transcurrido)
+            formatearTiempo(transcurrido)
         );
     }
 
@@ -831,12 +899,22 @@
 
     function finalizarSesion(){
 
+        const milisegundosFinales = cronometroActivo
+            ? Date.now() - tiempoInicio
+            : 0;
+
         const tiempoFinal = cronometroActivo
-            ? formatearTiempo(Date.now() - tiempoInicio)
+            ? formatearTiempo(milisegundosFinales)
             : null;
 
         detenerCronometro();
-        actualizarCronometro();
+        cronometroActivo = false;
+
+        if(tiempoFinal === null){
+            actualizarCronometro();
+        }
+
+        cronometro.hidden = true;
 
         guardarSesion(tiempoFinal);
 
@@ -844,9 +922,33 @@
             ? 0
             : Math.round((aciertos / totalEjercicios) * 100);
 
+        const promedio = tiempoFinal !== null && ejerciciosResueltos > 0
+            ? formatearTiempo(
+                Math.round(milisegundosFinales / ejerciciosResueltos)
+            )
+            : null;
+
         progreso.textContent =
-            "Resultado final: " + aciertos + " de " + totalEjercicios +
+            aciertos + " de " + totalEjercicios +
             " (" + porcentaje + "%)";
+
+        if(promedio){
+
+            progreso.appendChild(
+                document.createTextNode(" · Promedio por operación: ")
+            );
+
+            const valorPromedio = document.createElement("span");
+            valorPromedio.className = "tiempo-promedio";
+            valorPromedio.textContent = promedio;
+            progreso.appendChild(valorPromedio);
+        }
+
+        if(tiempoFinal){
+            progreso.appendChild(
+                document.createTextNode(" · " + tiempoFinal)
+            );
+        }
 
         mensaje.textContent = porcentaje >= 60
             ? "✅ ¡Buen trabajo!"
@@ -856,11 +958,16 @@
             ? "correcto"
             : "incorrecto";
 
-        if(cronometroActivo){
-            cronometro.className = mensaje.className;
-        }
-
         respuesta.value = "";
+
+        bloqueEjercicio.hidden = true;
+        btnComprobar.hidden = true;
+        btnAyuda.hidden = true;
+        ayudaVisual.hidden = true;
+        btnAbortar.hidden = true;
+        btnVolver.hidden = false;
+
+        btnVolver.focus();
     }
 
     function avanzarSesion(){
@@ -876,23 +983,29 @@
         generarEjercicio();
     }
 
-    function iniciarSesion(conCronometro){
+    function comenzarSesion(){
 
-        reiniciarCronometro();
+        avisoInicio.textContent = "";
+        avisoInicio.className = "aviso-inicio";
+        avisoAvanzada.textContent = "";
+        avisoAvanzada.className = "";
+
+        if(temporizador !== null){
+            clearTimeout(temporizador);
+            temporizador = null;
+        }
 
         const cantidad = leerCantidad();
 
         if(cantidad === null){
-            mensaje.textContent = "Escribe una cantidad válida";
-            mensaje.className = "incorrecto";
+            mostrarAvisoInicio("Escribe una cantidad válida");
             return;
         }
 
         const rango = leerRango();
 
         if(rango === null){
-            mensaje.textContent = "Escribe números válidos";
-            mensaje.className = "incorrecto";
+            mostrarAvisoInicio("Escribe números válidos");
             return;
         }
 
@@ -905,26 +1018,14 @@
             if(configuracion.error){
                 avisoAvanzada.textContent = configuracion.error;
                 avisoAvanzada.className = "incorrecto";
+                mostrarAvisoInicio(configuracion.error);
                 return;
             }
-
-            avisoAvanzada.textContent = "";
-            avisoAvanzada.className = "";
 
             modo1 = configuracion.operando1.modo;
             valores1 = configuracion.operando1.valores;
             modo2 = configuracion.operando2.modo;
             valores2 = configuracion.operando2.valores;
-
-        }else{
-
-            avisoAvanzada.textContent = "";
-            avisoAvanzada.className = "";
-        }
-
-        if(temporizador !== null){
-            clearTimeout(temporizador);
-            temporizador = null;
         }
 
         rangoActual = rango;
@@ -935,10 +1036,10 @@
         aciertos = 0;
         bloqueado = false;
 
-        if(conCronometro){
-            iniciarCronometro();
-        }
-
+        aplicarConfig(false);
+        mostrarSesion();
+        prepararSesionUI();
+        iniciarCronometro();
         generarEjercicio();
         mostrarProgreso();
 
@@ -1043,10 +1144,18 @@
     }
 
     btnGenerar.addEventListener("click", function(){
-        iniciarSesion(cronometroVisible());
+        comenzarSesion();
     });
 
     btnComprobar.addEventListener("click", comprobar);
+
+    btnAbortar.addEventListener("click", function(){
+        volverAlInicio(true);
+    });
+
+    btnVolver.addEventListener("click", function(){
+        volverAlInicio(true);
+    });
 
     btnMenu.addEventListener("click", function(){
         aplicarMenu(!menuVisible());
@@ -1064,12 +1173,6 @@
 
     btnEstadistica.addEventListener("click", function(){
         aplicarEstadistica(!estadisticaVisible());
-    });
-
-    btnCronometro.addEventListener("click", function(){
-        aplicarCronometro(!cronometroVisible());
-        guardarCronometro(cronometroVisible());
-        actualizarMedicionCronometro();
     });
 
     btnContar.addEventListener("click", function(){
@@ -1127,9 +1230,36 @@
             return;
         }
 
+        if(e.key === "Escape" && estadisticaVisible()){
+            aplicarEstadistica(false);
+            btnEstadistica.focus();
+            return;
+        }
+
         if(e.key === "Escape" && menuVisible()){
             aplicarMenu(false);
             btnMenu.focus();
+        }
+    });
+
+    document.addEventListener("click", function(e){
+
+        if(!estadisticaVisible()){
+            return;
+        }
+
+        if(panelEstadistica.contains(e.target) ||
+           btnEstadistica.contains(e.target)){
+            return;
+        }
+
+        aplicarEstadistica(false);
+    });
+
+    window.addEventListener("resize", function(){
+
+        if(estadisticaVisible()){
+            posicionarEstadistica();
         }
     });
 
@@ -1148,7 +1278,6 @@
             guardarCamposAvanzada();
             actualizarOperacion(operacion === "suma" ? "resta" : "suma");
             aplicarMenu(false);
-            iniciarSesion(cronometroVisible());
         });
     }
 
@@ -1171,14 +1300,21 @@
     chkAvanzada.addEventListener("change", function(){
 
         usarAvanzada = chkAvanzada.checked;
-        iniciarSesion(cronometroVisible());
+        avisoInicio.textContent = "";
+        avisoInicio.className = "aviso-inicio";
+        avisoAvanzada.textContent = "";
+        avisoAvanzada.className = "";
     });
 
     aplicarAvanzada.addEventListener("click", function(){
 
         usarAvanzada = true;
         chkAvanzada.checked = true;
-        iniciarSesion(cronometroVisible());
+        guardarCamposAvanzada();
+        avisoInicio.textContent = "";
+        avisoInicio.className = "aviso-inicio";
+        avisoAvanzada.textContent = "";
+        avisoAvanzada.className = "";
     });
 
     modo1Select.addEventListener("change", function(){
@@ -1187,10 +1323,6 @@
         actualizarCampoValor(
             modo1Select.value, valor1Input, etiquetaValor1
         );
-
-        if(usarAvanzada){
-            iniciarSesion(cronometroVisible());
-        }
     });
 
     modo2Select.addEventListener("change", function(){
@@ -1199,24 +1331,16 @@
         actualizarCampoValor(
             modo2Select.value, valor2Input, etiquetaValor2
         );
-
-        if(usarAvanzada){
-            iniciarSesion(cronometroVisible());
-        }
     });
 
     valor1Input.addEventListener("change", function(){
 
-        if(usarAvanzada){
-            iniciarSesion(cronometroVisible());
-        }
+        guardarCamposAvanzada();
     });
 
     valor2Input.addEventListener("change", function(){
 
-        if(usarAvanzada){
-            iniciarSesion(cronometroVisible());
-        }
+        guardarCamposAvanzada();
     });
 
     sesiones = leerSesionesGuardadas();
@@ -1225,13 +1349,12 @@
     aplicarEstadistica(false);
     aplicarOpcionesContar(false);
     aplicarConteo(false);
-    aplicarCronometro(cronometroVisible());
 
     actualizarOperacion("suma");
     btnTema.textContent = esTemaOscuro() ? "Modo claro" : "Modo oscuro";
     actualizarBotonAyuda(ayudaVisible());
     aplicarConfig(false);
     chkAvanzada.checked = usarAvanzada;
-    iniciarSesion(cronometroVisible());
+    mostrarInicio(false);
 
 })();
