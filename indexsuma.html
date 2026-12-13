@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es" data-vista="inicio" data-config="oculta" data-menu="oculta" data-estadistica="oculta" data-contar="oculta" data-conteo="oculta">
 <head>
-    <link rel="icon" type="image/x-icon" href="images/iconosinbg.png">
+    <link rel="icon" type="image/png" href="images/iconosinbg.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark light">
@@ -12,20 +12,27 @@
             let ayuda = "oculta";
 
             try{
-                const guardadoTema = localStorage.getItem("tema");
+                const guardadoTema = localStorage.getItem("sumaHerib:tema") ||
+                    localStorage.getItem("tema");
+
                 if(guardadoTema === "dark" || guardadoTema === "light"){
                     tema = guardadoTema;
+                }else if(window.matchMedia &&
+                         window.matchMedia("(prefers-color-scheme: light)").matches){
+                    tema = "light";
                 }
-                ayuda = localStorage.getItem("ayuda") === "visible"
-                    ? "visible"
-                    : "oculta";
+
+                const guardadoAyuda = localStorage.getItem("sumaHerib:ayuda") ||
+                    localStorage.getItem("ayuda");
+
+                ayuda = guardadoAyuda === "visible" ? "visible" : "oculta";
             }catch(e){}
 
             document.documentElement.setAttribute("data-theme", tema);
             document.documentElement.setAttribute("data-ayuda", ayuda);
         })();
     </script>
-    <link rel="stylesheet" href="csssuma.css?v=13">
+    <link rel="stylesheet" href="csssuma.css?v=21">
 </head>
 <body>
 
@@ -55,10 +62,36 @@
                 <button class="btn-opcion-contar" type="button" data-paso="5">De 5 en 5</button>
             </div>
         </div>
+
+        <div class="menu-seccion menu-seccion-eliminar">
+            <button id="btnBorrarHistorial" class="btn-borrar-historial" type="button">Borrar historial</button>
+        </div>
     </aside>
 
-    <div id="panelEstadistica" class="panel-estadistica" role="dialog" aria-label="Estadística">
-        <ul id="listaEstadisticas" class="lista-estadisticas"></ul>
+    <div id="panelEstadistica" class="panel-estadistica" role="region" aria-label="Estadística" tabindex="-1">
+        <h2 class="titulo-estadisticas">Estadísticas</h2>
+
+        <label class="filtro-jugador" for="filtroJugador">
+            Jugador
+            <select id="filtroJugador"></select>
+        </label>
+
+        <div class="filtros-estadisticas" role="group" aria-label="Tipo de sesiones">
+            <button id="btnVerContrarreloj" class="btn-filtro-estadisticas" type="button" aria-pressed="true">⏱ Contra reloj</button>
+            <button id="btnVerNormales" class="btn-filtro-estadisticas" type="button" aria-pressed="false">Sesiones normales</button>
+        </div>
+
+        <p id="resumenEstadisticas" class="resumen-estadisticas" aria-live="polite"></p>
+
+        <section id="seccionContrarreloj" class="seccion-estadisticas" aria-labelledby="tituloContrarreloj">
+            <h3 id="tituloContrarreloj" class="subtitulo-estadisticas">⏱ Contra reloj</h3>
+            <ul id="listaContrarreloj" class="lista-estadisticas"></ul>
+        </section>
+
+        <section id="seccionNormales" class="seccion-estadisticas" aria-labelledby="tituloSesiones" hidden>
+            <h3 id="tituloSesiones" class="subtitulo-estadisticas">Sesiones normales</h3>
+            <ul id="listaEstadisticas" class="lista-estadisticas"></ul>
+        </section>
     </div>
 
     <div class="contenedor">
@@ -73,7 +106,7 @@
                 <button id="btnOperacion" class="btn-operacion" type="button">Suma</button>
             </div>
 
-            <img src="images/iconosinbg.png" height="60px" width="60px" alt="Foto de Herib" class="foto-herib">
+            <img src="images/iconosinbg.png" height="60" width="60" alt="Foto de Herib" class="foto-herib">
             <h1 id="titulo">➕ Aprender a Sumar</h1>
 
             <div class="configuracion">
@@ -92,8 +125,16 @@
                     <input type="number" id="cantidad" value="10" min="1" max="100" step="1">
                 </label>
 
+                <label class="campo-nombre" for="nombreJugador">
+                    Nombre:
+                    <input type="text" id="nombreJugador" maxlength="20" autocomplete="off" list="jugadoresConocidos" placeholder="Opcional">
+                </label>
+
                 <button id="btnGenerar" type="button">Nueva sesión</button>
+                <button id="btnContraReloj" type="button">⏱ Contra reloj (1 min)</button>
             </div>
+
+            <datalist id="jugadoresConocidos"></datalist>
 
             <p id="avisoInicio" class="aviso-inicio" aria-live="polite"></p>
 
@@ -119,7 +160,7 @@
                             </select>
                         </label>
 
-                        <label for="valor1" id="campoValor1">
+                        <label for="valor1">
                             <span id="etiquetaValor1">Número fijo:</span>
                             <input type="text" id="valor1" value="8" inputmode="numeric" placeholder="8">
                         </label>
@@ -138,7 +179,7 @@
                             </select>
                         </label>
 
-                        <label for="valor2" id="campoValor2">
+                        <label for="valor2">
                             <span id="etiquetaValor2">Números (separados por comas):</span>
                             <input type="text" id="valor2" value="3, 4, 2" inputmode="numeric" placeholder="3, 4, 2">
                         </label>
@@ -160,10 +201,11 @@
                 <button id="btnAbortar" class="btn-abortar" type="button">Abortar</button>
                 
             </div>
-            <img src="images/iconosinbg.png" height="60px" width="60px" alt="Foto de Herib" class="foto-herib">
+            <img src="images/iconosinbg.png" height="60" width="60" alt="Foto de Herib" class="foto-herib">
             <div class="barra-progreso">
                 <div id="progreso" aria-live="polite" aria-atomic="true"></div>
                 <span id="cronometro" aria-hidden="true">0:00</span>
+                <span id="anuncioReloj" class="sr-only" aria-live="polite" aria-atomic="true"></span>
             </div>
 
             <div id="bloqueEjercicio" class="ejercicio">
@@ -176,6 +218,8 @@
                     type="number"
                     id="respuesta"
                     placeholder="Respuesta"
+                    aria-label="Respuesta"
+                    inputmode="numeric"
                     autocomplete="off">
             </div>
 
@@ -210,7 +254,8 @@
 
     <div id="ventanaContar" class="ventana-contar" role="dialog" aria-modal="true" aria-labelledby="tituloContar" aria-describedby="estadoContar" tabindex="-1">
         <h2 id="tituloContar">Contar de 2 en 2</h2>
-        <p id="secuenciaContar" aria-live="polite" aria-atomic="true">2</p>
+        <p id="secuenciaContar">2</p>
+        <p id="anuncioContar" class="sr-only" aria-live="polite" aria-atomic="true"></p>
         <p id="estadoContar">Pulsa espacio para continuar hasta 100.</p>
 
         <div class="acciones-conteo">
@@ -219,7 +264,7 @@
         </div>
     </div>
 
-    <script src="jssuma.js?v=18"></script>
+    <script src="jssuma.js?v=28"></script>
 
 </body>
 </html>

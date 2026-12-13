@@ -1,6 +1,14 @@
 (function(){
     "use strict";
 
+    const CLAVE_TEMA = "sumaHerib:tema";
+    const CLAVE_AYUDA = "sumaHerib:ayuda";
+    const CLAVE_CONFIG = "sumaHerib:configAvanzada";
+    const CLAVE_USAR_AVANZADA = "sumaHerib:usarAvanzada";
+    const CLAVE_SESIONES = "sumaHerib:sesiones";
+    const CLAVE_JUGADOR = "sumaHerib:jugador";
+    const CLAVE_JUGADORES = "sumaHerib:jugadores";
+
     let numero1;
     let numero2;
     let operacion = "suma";
@@ -24,6 +32,13 @@
     let sesiones = [];
     let pasoConteo = 2;
     let valoresConteo = [];
+    let sesionContrarreloj = false;
+    let ultimoAvisoReloj = null;
+    let filtroEstadisticas = "contrarreloj";
+    let nombresConocidos = [];
+    let jugadorActual = "";
+    let jugadorSesion = "";
+    let filtroJugadorManual = false;
 
     let configuracionesAvanzadas = {
         suma: {
@@ -36,8 +51,34 @@
         }
     };
 
+    function migrarClave(claveAntigua, claveNueva){
+
+        try{
+            if(localStorage.getItem(claveNueva) !== null){
+                localStorage.removeItem(claveAntigua);
+                return;
+            }
+
+            const valor = localStorage.getItem(claveAntigua);
+
+            if(valor !== null){
+                localStorage.setItem(claveNueva, valor);
+                localStorage.removeItem(claveAntigua);
+            }
+        }catch(e){}
+    }
+
+    migrarClave("tema", CLAVE_TEMA);
+    migrarClave("ayuda", CLAVE_AYUDA);
+    migrarClave("configAvanzada", CLAVE_CONFIG);
+    migrarClave("sesiones", CLAVE_SESIONES);
+
     try{
-        const guardadoAvanzado = localStorage.getItem("configAvanzada");
+        usarAvanzada = localStorage.getItem(CLAVE_USAR_AVANZADA) === "true";
+    }catch(e){}
+
+    try{
+        const guardadoAvanzado = localStorage.getItem(CLAVE_CONFIG);
 
         if(guardadoAvanzado){
             const datos = JSON.parse(guardadoAvanzado);
@@ -64,19 +105,32 @@
     const mensaje = document.getElementById("mensaje");
     const progreso = document.getElementById("progreso");
     const cronometro = document.getElementById("cronometro");
+    const anuncioReloj = document.getElementById("anuncioReloj");
     const titulo = document.getElementById("titulo");
     const tituloGrupo1 = document.getElementById("tituloGrupo1");
     const tituloGrupo2 = document.getElementById("tituloGrupo2");
     const btnOperacion = document.getElementById("btnOperacion");
     const btnMenu = document.getElementById("btnMenu");
     const btnCerrarMenu = document.getElementById("btnCerrarMenu");
+    const menuLateral = document.getElementById("menuLateral");
     const fondoMenu = document.getElementById("fondoMenu");
     const btnEstadistica = document.getElementById("btnEstadistica");
     const panelEstadistica = document.getElementById("panelEstadistica");
     const listaEstadisticas = document.getElementById("listaEstadisticas");
+    const listaContrarreloj = document.getElementById("listaContrarreloj");
+    const seccionContrarreloj = document.getElementById("seccionContrarreloj");
+    const seccionNormales = document.getElementById("seccionNormales");
+    const btnVerContrarreloj = document.getElementById("btnVerContrarreloj");
+    const btnVerNormales = document.getElementById("btnVerNormales");
+    const filtroJugador = document.getElementById("filtroJugador");
+    const resumenEstadisticas = document.getElementById("resumenEstadisticas");
+    const btnBorrarHistorial = document.getElementById("btnBorrarHistorial");
     const btnTema = document.getElementById("btnTema");
     const btnAyuda = document.getElementById("btnAyuda");
     const btnGenerar = document.getElementById("btnGenerar");
+    const btnContraReloj = document.getElementById("btnContraReloj");
+    const nombreJugador = document.getElementById("nombreJugador");
+    const jugadoresConocidos = document.getElementById("jugadoresConocidos");
     const btnComprobar = document.getElementById("btnComprobar");
     const bloqueEjercicio = document.getElementById("bloqueEjercicio");
     const etiquetaSesion = document.getElementById("etiquetaSesion");
@@ -103,6 +157,7 @@
     const ventanaContar = document.getElementById("ventanaContar");
     const tituloContar = document.getElementById("tituloContar");
     const secuenciaContar = document.getElementById("secuenciaContar");
+    const anuncioContar = document.getElementById("anuncioContar");
     const estadoContar = document.getElementById("estadoContar");
     const btnContarSiguiente = document.getElementById("btnContarSiguiente");
     const btnContarSalir = document.getElementById("btnContarSalir");
@@ -111,15 +166,22 @@
     const VALOR_MAXIMO = 20;
     const CANTIDAD_MINIMA = 1;
     const CANTIDAD_MAXIMA = 100;
-    const MAX_SESIONES = 5;
-    const CLAVE_SESIONES = "sesiones";
+    const MAX_SESIONES = 30;
     const CONTEO_MAXIMO = 100;
+    const DURACION_CONTRARRELOJ = 60000;
+    const NOMBRE_MAXIMO = 20;
+    const MAX_JUGADORES = 30;
+    const VALOR_SIN_NOMBRE = "__sin_nombre__";
 
     function leerEntero(id){
 
         const texto = document.getElementById(id).value.trim();
 
         if(texto === ""){
+            return null;
+        }
+
+        if(!/^[+-]?\d+$/.test(texto)){
             return null;
         }
 
@@ -234,7 +296,7 @@
 
         try{
             localStorage.setItem(
-                "configAvanzada",
+                CLAVE_CONFIG,
                 JSON.stringify(configuracionesAvanzadas)
             );
         }catch(e){}
@@ -290,6 +352,10 @@
 
         for(let i = 0; i < partes.length; i++){
 
+            if(!/^[+-]?\d+$/.test(partes[i])){
+                return null;
+            }
+
             const valor = Number(partes[i]);
 
             if(!Number.isInteger(valor)){
@@ -333,7 +399,7 @@
         return { modo: modo, valores: valores };
     }
 
-    function leerConfiguracionAvanzada(){
+    function leerConfiguracionAvanzada(cantidad){
 
         const nombre1 = operacion === "suma"
             ? "el primer sumando" : "el minuendo";
@@ -356,14 +422,23 @@
            operando1.modo !== "aleatorio" &&
            operando2.modo !== "aleatorio"){
 
-            for(let i = 0; i < operando1.valores.length; i++){
-                for(let j = 0; j < operando2.valores.length; j++){
+            const repeticiones = Number.isInteger(cantidad) && cantidad > 0
+                ? cantidad
+                : calcularCicloAvanzado(operando1, operando2);
 
-                    if(operando2.valores[j] > operando1.valores[i]){
-                        return {
-                            error: "El sustraendo no puede ser mayor que el minuendo"
-                        };
-                    }
+            for(let i = 0; i < repeticiones; i++){
+
+                const minuendo = obtenerValorFijo(
+                    operando1.modo, operando1.valores, i
+                );
+                const sustraendo = obtenerValorFijo(
+                    operando2.modo, operando2.valores, i
+                );
+
+                if(sustraendo > minuendo){
+                    return {
+                        error: "El sustraendo no puede ser mayor que el minuendo"
+                    };
                 }
             }
         }
@@ -376,6 +451,29 @@
         return modo === "fijo"
             ? valores[0]
             : valores[indice % valores.length];
+    }
+
+    function maximoComunDivisor(a, b){
+
+        while(b !== 0){
+            const resto = a % b;
+            a = b;
+            b = resto;
+        }
+
+        return a;
+    }
+
+    function calcularCicloAvanzado(operando1, operando2){
+
+        const largo1 = operando1.modo === "lista"
+            ? operando1.valores.length
+            : 1;
+        const largo2 = operando2.modo === "lista"
+            ? operando2.valores.length
+            : 1;
+
+        return (largo1 / maximoComunDivisor(largo1, largo2)) * largo2;
     }
 
     function generarValoresAvanzada(){
@@ -479,6 +577,10 @@
 
     function aplicarMenu(visible){
 
+        const focoDentro =
+            menuLateral.contains(document.activeElement) ||
+            panelEstadistica.contains(document.activeElement);
+
         document.documentElement.setAttribute(
             "data-menu",
             visible ? "visible" : "oculta"
@@ -488,9 +590,23 @@
         btnMenu.setAttribute("aria-label", visible ? "Cerrar menú" : "Abrir menú");
 
         if(visible){
+            menuLateral.inert = false;
             btnCerrarMenu.focus();
-        }else if(estadisticaVisible()){
+            return;
+        }
+
+        menuLateral.inert = true;
+
+        if(opcionesContarVisibles()){
+            aplicarOpcionesContar(false);
+        }
+
+        if(estadisticaVisible()){
             aplicarEstadistica(false);
+        }
+
+        if(focoDentro){
+            btnMenu.focus();
         }
     }
 
@@ -527,12 +643,20 @@
         secuenciaContar.textContent = valoresConteo.join(" - ");
 
         const ultimo = valoresConteo[valoresConteo.length - 1];
+        const termino = ultimo + pasoConteo > CONTEO_MAXIMO;
 
         ponerTexto(
             estadoContar,
-            ultimo + pasoConteo > CONTEO_MAXIMO
+            termino
                 ? "¡Llegaste a " + ultimo + "! Pulsa Salir para terminar."
                 : "Pulsa espacio para continuar hasta " + CONTEO_MAXIMO + "."
+        );
+
+        ponerTexto(
+            anuncioContar,
+            termino
+                ? "Último número: " + ultimo + ". Pulsa Salir para terminar."
+                : "Último número: " + ultimo
         );
     }
 
@@ -571,6 +695,10 @@
                 estadoContar,
                 "¡Ya llegaste a " + ultimo + "! No se pasa de " + CONTEO_MAXIMO + "."
             );
+            ponerTexto(
+                anuncioContar,
+                "Ya llegaste a " + ultimo + ". No se pasa de " + CONTEO_MAXIMO + "."
+            );
             return;
         }
 
@@ -583,25 +711,25 @@
         return document.documentElement.getAttribute("data-estadistica") === "visible";
     }
 
-    function posicionarEstadistica(){
+    function aplicarFiltroEstadisticas(filtro){
 
-        const rect = btnEstadistica.getBoundingClientRect();
-        const separacion = 8;
-        const margen = 10;
-        const ancho = panelEstadistica.offsetWidth;
-        const alto = panelEstadistica.offsetHeight;
+        filtroEstadisticas = filtro === "normales" ? "normales" : "contrarreloj";
 
-        let top = rect.bottom + separacion;
+        const verContrarreloj = filtroEstadisticas === "contrarreloj";
 
-        if(top + alto > window.innerHeight - margen){
-            top = Math.max(margen, rect.top - alto - separacion);
-        }
+        seccionContrarreloj.hidden = !verContrarreloj;
+        seccionNormales.hidden = verContrarreloj;
 
-        let left = Math.min(rect.left, window.innerWidth - ancho - margen);
-        left = Math.max(margen, left);
+        btnVerContrarreloj.setAttribute(
+            "aria-pressed",
+            verContrarreloj ? "true" : "false"
+        );
+        btnVerNormales.setAttribute(
+            "aria-pressed",
+            verContrarreloj ? "false" : "true"
+        );
 
-        panelEstadistica.style.top = top + "px";
-        panelEstadistica.style.left = left + "px";
+        renderizarEstadisticas();
     }
 
     function aplicarEstadistica(visible){
@@ -614,7 +742,11 @@
         btnEstadistica.setAttribute("aria-expanded", visible ? "true" : "false");
 
         if(visible){
-            posicionarEstadistica();
+            guardarJugadorActual();
+            renderizarEstadisticas();
+            panelEstadistica.focus();
+        }else if(panelEstadistica.contains(document.activeElement)){
+            btnEstadistica.focus();
         }
     }
 
@@ -648,7 +780,11 @@
 
     function actualizarEtiquetaSesion(){
 
-        ponerTexto(etiquetaSesion, operacion === "suma" ? "Suma" : "Resta");
+        ponerTexto(
+            etiquetaSesion,
+            (operacion === "suma" ? "Suma" : "Resta") +
+            (sesionContrarreloj ? " · Contra reloj" : "")
+        );
     }
 
     function prepararSesionUI(){
@@ -683,12 +819,250 @@
         totalEjercicios = 0;
         ejerciciosResueltos = 0;
         aciertos = 0;
+        sesionContrarreloj = false;
 
         mensaje.textContent = "";
         mensaje.className = "";
         progreso.textContent = "";
 
         mostrarInicio(enfocar);
+    }
+
+    function normalizarNombre(texto){
+
+        if(typeof texto !== "string"){
+            return "";
+        }
+
+        return texto.trim().replace(/\s+/g, " ").slice(0, NOMBRE_MAXIMO);
+    }
+
+    function claveNombre(nombre){
+
+        const limpio = normalizarNombre(nombre).toLowerCase();
+
+        if(typeof limpio.normalize !== "function"){
+            return limpio;
+        }
+
+        return limpio
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function leerJugadorGuardado(){
+
+        try{
+            return normalizarNombre(
+                localStorage.getItem(CLAVE_JUGADOR) || ""
+            );
+        }catch(e){
+            return "";
+        }
+    }
+
+    function leerNombresGuardados(){
+
+        try{
+            const datos = JSON.parse(
+                localStorage.getItem(CLAVE_JUGADORES) || "[]"
+            );
+
+            if(!Array.isArray(datos)){
+                return [];
+            }
+
+            const vistos = {};
+            const nombres = [];
+
+            datos.forEach(function(nombre){
+
+                const limpio = normalizarNombre(nombre);
+                const clave = claveNombre(limpio);
+
+                if(!limpio || vistos[clave]){
+                    return;
+                }
+
+                vistos[clave] = true;
+                nombres.push(limpio);
+            });
+
+            return nombres;
+        }catch(e){
+            return [];
+        }
+    }
+
+    function guardarNombresConocidos(){
+
+        try{
+            localStorage.setItem(
+                CLAVE_JUGADORES,
+                JSON.stringify(nombresConocidos)
+            );
+        }catch(e){}
+    }
+
+    function registrarNombre(nombre){
+
+        const limpio = normalizarNombre(nombre);
+
+        if(!limpio){
+            return;
+        }
+
+        const clave = claveNombre(limpio);
+        const existe = nombresConocidos.some(function(conocido){
+            return claveNombre(conocido) === clave;
+        });
+
+        if(!existe){
+
+            nombresConocidos.push(limpio);
+
+            nombresConocidos.sort(function(a, b){
+                return a.localeCompare(b, "es");
+            });
+
+            if(nombresConocidos.length > MAX_JUGADORES){
+                nombresConocidos = nombresConocidos.slice(-MAX_JUGADORES);
+            }
+
+            guardarNombresConocidos();
+        }
+    }
+
+    function actualizarDatalist(){
+
+        jugadoresConocidos.innerHTML = "";
+
+        nombresConocidos.forEach(function(nombre){
+
+            const opcion = document.createElement("option");
+            opcion.value = nombre;
+            jugadoresConocidos.appendChild(opcion);
+        });
+    }
+
+    function nombresDisponibles(){
+
+        const vistos = {};
+        const lista = [];
+
+        function agregar(nombre){
+
+            const limpio = normalizarNombre(nombre);
+            const clave = claveNombre(limpio);
+
+            if(!limpio || vistos[clave]){
+                return;
+            }
+
+            vistos[clave] = true;
+            lista.push(limpio);
+        }
+
+        nombresConocidos.forEach(agregar);
+        agregar(jugadorActual);
+
+        sesiones.forEach(function(sesion){
+            agregar(sesion.jugador);
+        });
+
+        lista.sort(function(a, b){
+            return a.localeCompare(b, "es");
+        });
+
+        return lista;
+    }
+
+    function actualizarFiltroJugadores(preferirJugadorActual){
+
+        const seleccionPrevia = filtroJugador.value;
+        const disponibles = nombresDisponibles();
+        const haySinNombre = sesiones.some(function(sesion){
+            return normalizarNombre(sesion.jugador) === "";
+        });
+
+        filtroJugador.innerHTML = "";
+
+        const todos = document.createElement("option");
+        todos.value = "";
+        todos.textContent = "Todos";
+        filtroJugador.appendChild(todos);
+
+        disponibles.forEach(function(nombre){
+
+            const opcion = document.createElement("option");
+            opcion.value = nombre;
+            opcion.textContent = nombre;
+            filtroJugador.appendChild(opcion);
+        });
+
+        if(haySinNombre){
+
+            const sinNombre = document.createElement("option");
+            sinNombre.value = VALOR_SIN_NOMBRE;
+            sinNombre.textContent = "Sin nombre";
+            filtroJugador.appendChild(sinNombre);
+        }
+
+        function buscar(nombre){
+
+            const clave = claveNombre(nombre);
+
+            return disponibles.filter(function(disponible){
+                return claveNombre(disponible) === clave;
+            })[0] || "";
+        }
+
+        let seleccion = "";
+
+        if((preferirJugadorActual || !filtroJugadorManual) && jugadorActual){
+            seleccion = buscar(jugadorActual);
+        }else if(seleccionPrevia === VALOR_SIN_NOMBRE && haySinNombre){
+            seleccion = VALOR_SIN_NOMBRE;
+        }else if(seleccionPrevia !== ""){
+            seleccion = buscar(seleccionPrevia);
+        }
+
+        filtroJugador.value = seleccion;
+    }
+
+    function guardarJugadorActual(){
+
+        const limpio = normalizarNombre(nombreJugador.value);
+
+        nombreJugador.value = limpio;
+        jugadorActual = limpio;
+
+        try{
+            if(limpio){
+                localStorage.setItem(CLAVE_JUGADOR, limpio);
+            }else{
+                localStorage.removeItem(CLAVE_JUGADOR);
+            }
+        }catch(e){}
+
+        registrarNombre(limpio);
+        actualizarDatalist();
+        actualizarFiltroJugadores(false);
+    }
+
+    function sesionCoincideJugador(sesion, filtro){
+
+        if(filtro === ""){
+            return true;
+        }
+
+        const nombre = normalizarNombre(sesion.jugador);
+
+        if(filtro === VALOR_SIN_NOMBRE){
+            return nombre === "";
+        }
+
+        return claveNombre(nombre) === claveNombre(filtro);
     }
 
     function leerSesionesGuardadas(){
@@ -708,10 +1082,45 @@
 
             return datos.filter(function(sesion){
 
-                return sesion &&
-                    Number.isInteger(sesion.ejercicios) &&
-                    (sesion.operacion === "suma" || sesion.operacion === "resta") &&
-                    (sesion.tiempo === null || typeof sesion.tiempo === "string");
+                if(!sesion || typeof sesion !== "object"){
+                    return false;
+                }
+
+                if(!Number.isInteger(sesion.ejercicios) || sesion.ejercicios < 0){
+                    return false;
+                }
+
+                if(sesion.operacion !== "suma" && sesion.operacion !== "resta"){
+                    return false;
+                }
+
+                if(sesion.modo !== undefined && sesion.modo !== "contrarreloj"){
+                    return false;
+                }
+
+                if(sesion.jugador !== undefined &&
+                   typeof sesion.jugador !== "string"){
+                    return false;
+                }
+
+                if(sesion.aciertos !== undefined &&
+                   (!Number.isInteger(sesion.aciertos) || sesion.aciertos < 0)){
+                    return false;
+                }
+
+                if(sesion.milisegundos !== undefined &&
+                   sesion.milisegundos !== null &&
+                   (!Number.isInteger(sesion.milisegundos) || sesion.milisegundos < 0)){
+                    return false;
+                }
+
+                if(sesion.tiempo !== undefined &&
+                   sesion.tiempo !== null &&
+                   typeof sesion.tiempo !== "string"){
+                    return false;
+                }
+
+                return true;
 
             }).slice(0, MAX_SESIONES);
         }catch(e){
@@ -719,13 +1128,24 @@
         }
     }
 
-    function guardarSesion(tiempo){
+    function guardarSesion(milisegundos){
 
-        sesiones.unshift({
-            ejercicios: totalEjercicios,
+        const sesion = {
+            ejercicios: sesionContrarreloj ? ejerciciosResueltos : totalEjercicios,
+            aciertos: aciertos,
             operacion: operacion,
-            tiempo: tiempo
-        });
+            milisegundos: milisegundos
+        };
+
+        if(sesionContrarreloj){
+            sesion.modo = "contrarreloj";
+        }
+
+        if(jugadorSesion){
+            sesion.jugador = jugadorSesion;
+        }
+
+        sesiones.unshift(sesion);
 
         sesiones = sesiones.slice(0, MAX_SESIONES);
 
@@ -733,34 +1153,155 @@
             localStorage.setItem(CLAVE_SESIONES, JSON.stringify(sesiones));
         }catch(e){}
 
+        registrarNombre(jugadorSesion);
+        actualizarDatalist();
+        actualizarFiltroJugadores(false);
         renderizarEstadisticas();
+    }
+
+    function crearItemEstadistica(sesion){
+
+        const total = sesion.ejercicios;
+        const esContrarreloj = sesion.modo === "contrarreloj";
+        const aciertosSesion = Number.isInteger(sesion.aciertos)
+            ? sesion.aciertos
+            : null;
+        const milisegundos = Number.isInteger(sesion.milisegundos)
+            ? sesion.milisegundos
+            : null;
+
+        const tiempoTexto = milisegundos !== null
+            ? formatearTiempo(milisegundos)
+            : (sesion.tiempo ? sesion.tiempo : "Sin medir");
+
+        let texto =
+            (sesion.operacion === "suma" ? "Suma" : "Resta") +
+            " · " + total + (total === 1 ? " ejercicio" : " ejercicios");
+
+        const nombre = normalizarNombre(sesion.jugador);
+
+        if(aciertosSesion !== null){
+            const porcentaje = total === 0
+                ? 0
+                : Math.min(100, Math.round((aciertosSesion / total) * 100));
+
+            texto += esContrarreloj
+                ? " · " + porcentaje + "%"
+                : " · " + aciertosSesion +
+                  (aciertosSesion === 1 ? " acierto (" : " aciertos (") +
+                  porcentaje + "%)";
+
+            if(nombre){
+                texto += " · " + nombre;
+            }
+        }else if(nombre){
+            texto += " · " + nombre;
+        }
+
+        if(!esContrarreloj){
+            texto += " · " + tiempoTexto;
+        }
+
+        const item = document.createElement("li");
+        item.textContent = texto;
+
+        return item;
+    }
+
+    function renderizarListaEstadisticas(lista, sesionesLista, textoVacio){
+
+        lista.innerHTML = "";
+
+        if(sesionesLista.length === 0){
+
+            const vacio = document.createElement("li");
+            vacio.className = "menu-vacio";
+            vacio.textContent = textoVacio;
+            lista.appendChild(vacio);
+            return;
+        }
+
+        sesionesLista.forEach(function(sesion){
+            lista.appendChild(crearItemEstadistica(sesion));
+        });
+    }
+
+    function renderizarResumen(lista){
+
+        if(lista.length === 0){
+            resumenEstadisticas.textContent = "";
+            return;
+        }
+
+        let ejerciciosTotal = 0;
+        let aciertosTotal = 0;
+        let ejerciciosConAciertos = 0;
+
+        lista.forEach(function(sesion){
+
+            ejerciciosTotal += sesion.ejercicios;
+
+            if(Number.isInteger(sesion.aciertos)){
+                aciertosTotal += sesion.aciertos;
+                ejerciciosConAciertos += sesion.ejercicios;
+            }
+        });
+
+        let texto =
+            lista.length + (lista.length === 1 ? " sesión" : " sesiones") +
+            " · " + ejerciciosTotal +
+            (ejerciciosTotal === 1 ? " ejercicio" : " ejercicios");
+
+        if(ejerciciosConAciertos > 0){
+
+            const porcentaje = Math.min(
+                100,
+                Math.round((aciertosTotal / ejerciciosConAciertos) * 100)
+            );
+
+            texto += " · " + aciertosTotal +
+                (aciertosTotal === 1 ? " acierto (" : " aciertos (") +
+                porcentaje + "%)";
+        }
+
+        resumenEstadisticas.textContent = texto;
     }
 
     function renderizarEstadisticas(){
 
-        listaEstadisticas.innerHTML = "";
+        btnBorrarHistorial.disabled = sesiones.length === 0;
 
-        if(sesiones.length === 0){
+        const filtro = filtroJugador.value;
 
-            const vacio = document.createElement("li");
-            vacio.className = "menu-vacio";
-            vacio.textContent = "Aún no hay sesiones terminadas.";
-            listaEstadisticas.appendChild(vacio);
-            return;
-        }
-
-        sesiones.forEach(function(sesion){
-
-            const item = document.createElement("li");
-            item.textContent =
-                (sesion.operacion === "suma" ? "Suma" : "Resta") +
-                " · " + sesion.ejercicios + " ejercicios" +
-                " · " + (sesion.tiempo
-                    ? sesion.tiempo
-                    : "Sin medir");
-
-            listaEstadisticas.appendChild(item);
+        const sesionesFiltradas = sesiones.filter(function(sesion){
+            return sesionCoincideJugador(sesion, filtro);
         });
+
+        const sesionesContrarreloj = sesionesFiltradas.filter(function(sesion){
+            return sesion.modo === "contrarreloj";
+        });
+
+        const sesionesNormales = sesionesFiltradas.filter(function(sesion){
+            return sesion.modo !== "contrarreloj";
+        });
+
+        renderizarListaEstadisticas(
+            listaContrarreloj,
+            sesionesContrarreloj,
+            "Sin sesiones contra reloj."
+        );
+
+        renderizarListaEstadisticas(
+            listaEstadisticas,
+            sesionesNormales,
+            "Sin sesiones normales."
+        );
+
+        renderizarResumen(
+            filtroEstadisticas === "contrarreloj"
+                ? sesionesContrarreloj
+                : sesionesNormales
+        );
     }
 
     function calcularResultado(a, b){
@@ -772,6 +1313,18 @@
         if(elemento){
             elemento.textContent = texto;
         }
+    }
+
+    function obtenerEnfocables(contenedor){
+
+        const nodos = contenedor.querySelectorAll(
+            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+
+        return Array.prototype.filter.call(nodos, function(nodo){
+
+            return !nodo.disabled && nodo.offsetWidth > 0 && nodo.offsetHeight > 0;
+        });
     }
 
     function actualizarOperacion(nuevaOperacion){
@@ -804,30 +1357,76 @@
             ? 0
             : Math.round((aciertos / ejerciciosResueltos) * 100);
 
+        if(sesionContrarreloj){
+
+            progreso.textContent =
+                "Aciertos: " + aciertos +
+                " · Operaciones: " + ejerciciosResueltos +
+                " (" + porcentaje + "%)";
+            return;
+        }
+
         progreso.textContent =
             "Resueltos: " + ejerciciosResueltos + " / " + totalEjercicios +
             " · Aciertos: " + aciertos + " (" + porcentaje + "%)";
     }
 
-    function formatearTiempo(milisegundos){
+    function formatearTiempo(milisegundos, mostrarDecimas){
 
         const totalSegundos = Math.floor(milisegundos / 1000);
         const minutos = Math.floor(totalSegundos / 60);
         const segundos = totalSegundos % 60;
+        const base = minutos + ":" + String(segundos).padStart(2, "0");
 
-        return minutos + ":" + String(segundos).padStart(2, "0");
+        if(!mostrarDecimas){
+            return base;
+        }
+
+        const decimas = Math.floor((milisegundos % 1000) / 100);
+
+        return base + "." + decimas;
     }
 
     function actualizarCronometro(){
 
-        const transcurrido = cronometroActivo
-            ? Date.now() - tiempoInicio
-            : 0;
+        if(!cronometroActivo){
+            ponerTexto(cronometro, formatearTiempo(0));
+            return;
+        }
 
-        ponerTexto(
-            cronometro,
-            formatearTiempo(transcurrido)
-        );
+        const transcurrido = performance.now() - tiempoInicio;
+
+        if(sesionContrarreloj){
+
+            const restante = Math.max(0, DURACION_CONTRARRELOJ - transcurrido);
+            const segundosRestantes = Math.ceil(restante / 1000);
+
+            ponerTexto(
+                cronometro,
+                formatearTiempo(segundosRestantes * 1000)
+            );
+
+            if(segundosRestantes !== ultimoAvisoReloj &&
+               (segundosRestantes === 30 || segundosRestantes === 10 ||
+                (segundosRestantes <= 5 && segundosRestantes > 0))){
+
+                ultimoAvisoReloj = segundosRestantes;
+                ponerTexto(
+                    anuncioReloj,
+                    segundosRestantes === 1
+                        ? "Queda 1 segundo"
+                        : "Quedan " + segundosRestantes + " segundos"
+                );
+            }
+
+            if(restante <= 0){
+                finalizarSesion();
+            }
+
+            return;
+        }
+
+        ponerTexto(cronometro, formatearTiempo(transcurrido));
     }
 
     function detenerCronometro(){
@@ -843,18 +1442,23 @@
         detenerCronometro();
         cronometroActivo = false;
         tiempoInicio = 0;
-        cronometro.className = "";
+        ultimoAvisoReloj = null;
+        ponerTexto(anuncioReloj, "");
         actualizarCronometro();
     }
 
     function iniciarCronometro(){
 
         detenerCronometro();
-        tiempoInicio = Date.now();
+        tiempoInicio = performance.now();
         cronometroActivo = true;
-        cronometro.className = "";
+        ultimoAvisoReloj = null;
+        ponerTexto(anuncioReloj, "");
         actualizarCronometro();
-        cronometroIntervalo = setInterval(actualizarCronometro, 1000);
+        cronometroIntervalo = setInterval(
+            actualizarCronometro,
+            sesionContrarreloj ? 250 : 1000
+        );
     }
 
     function generarEjercicio(){
@@ -899,38 +1503,46 @@
 
     function finalizarSesion(){
 
-        const milisegundosFinales = cronometroActivo
-            ? Date.now() - tiempoInicio
-            : 0;
+        if(!cronometroActivo){
+            return;
+        }
 
-        const tiempoFinal = cronometroActivo
-            ? formatearTiempo(milisegundosFinales)
-            : null;
+        if(temporizador !== null){
+            clearTimeout(temporizador);
+            temporizador = null;
+        }
+
+        const transcurrido = performance.now() - tiempoInicio;
+        const milisegundosFinales = sesionContrarreloj
+            ? DURACION_CONTRARRELOJ
+            : transcurrido;
+        const tiempoFinal = formatearTiempo(milisegundosFinales);
 
         detenerCronometro();
         cronometroActivo = false;
-
-        if(tiempoFinal === null){
-            actualizarCronometro();
-        }
-
         cronometro.hidden = true;
 
-        guardarSesion(tiempoFinal);
+        guardarSesion(Math.round(milisegundosFinales));
 
-        const porcentaje = totalEjercicios === 0
+        const base = sesionContrarreloj
+            ? ejerciciosResueltos
+            : totalEjercicios;
+        const porcentaje = base === 0
             ? 0
-            : Math.round((aciertos / totalEjercicios) * 100);
+            : Math.round((aciertos / base) * 100);
 
-        const promedio = tiempoFinal !== null && ejerciciosResueltos > 0
+        const promedio = ejerciciosResueltos > 0
             ? formatearTiempo(
-                Math.round(milisegundosFinales / ejerciciosResueltos)
+                Math.round(milisegundosFinales / ejerciciosResueltos),
+                true
             )
             : null;
 
-        progreso.textContent =
-            aciertos + " de " + totalEjercicios +
-            " (" + porcentaje + "%)";
+        progreso.textContent = sesionContrarreloj
+            ? "Aciertos: " + aciertos + " · Operaciones: " + base +
+              " (" + porcentaje + "%)"
+            : aciertos + " de " + base +
+              " (" + porcentaje + "%)";
 
         if(promedio){
 
@@ -946,13 +1558,22 @@
 
         if(tiempoFinal){
             progreso.appendChild(
-                document.createTextNode(" · " + tiempoFinal)
+                document.createTextNode(" · Tiempo total: " + tiempoFinal)
             );
         }
 
-        mensaje.textContent = porcentaje >= 60
-            ? "✅ ¡Buen trabajo!"
-            : "Sigue practicando";
+        if(sesionContrarreloj){
+
+            mensaje.textContent = porcentaje >= 60
+                ? "⏰ ¡Tiempo! ¡Buen trabajo!"
+                : "⏰ ¡Tiempo! Sigue practicando";
+
+        }else{
+
+            mensaje.textContent = porcentaje >= 60
+                ? "✅ ¡Buen trabajo!"
+                : "Sigue practicando";
+        }
 
         mensaje.className = porcentaje >= 60
             ? "correcto"
@@ -974,7 +1595,11 @@
 
         temporizador = null;
 
-        if(ejerciciosResueltos >= totalEjercicios){
+        if(!cronometroActivo){
+            return;
+        }
+
+        if(!sesionContrarreloj && ejerciciosResueltos >= totalEjercicios){
             finalizarSesion();
             return;
         }
@@ -983,7 +1608,9 @@
         generarEjercicio();
     }
 
-    function comenzarSesion(){
+    function comenzarSesion(esContraReloj){
+
+        const contrarreloj = esContraReloj === true;
 
         avisoInicio.textContent = "";
         avisoInicio.className = "aviso-inicio";
@@ -995,11 +1622,28 @@
             temporizador = null;
         }
 
-        const cantidad = leerCantidad();
+        guardarJugadorActual();
+        jugadorSesion = jugadorActual;
 
-        if(cantidad === null){
-            mostrarAvisoInicio("Escribe una cantidad válida");
-            return;
+        let cantidad = null;
+
+        if(!contrarreloj){
+
+            const cantidadEscrita = leerEntero("cantidad");
+            cantidad = leerCantidad();
+
+            if(cantidad === null){
+                mostrarAvisoInicio("Escribe una cantidad válida");
+                return;
+            }
+
+            if(cantidadEscrita !== cantidad){
+                mostrarAvisoInicio(
+                    "La cantidad debe estar entre " + CANTIDAD_MINIMA + " y " +
+                    CANTIDAD_MAXIMA + ". Se ajustó a " + cantidad + "."
+                );
+                return;
+            }
         }
 
         const rango = leerRango();
@@ -1009,18 +1653,32 @@
             return;
         }
 
+        if(rango.fueraDeRango){
+            mostrarAvisoInicio(
+                "El rango debe estar entre " + VALOR_MINIMO + " y " +
+                VALOR_MAXIMO + ". Se ajustó a " + rango.min + "–" + rango.max +
+                ". Vuelve a pulsar " +
+                (contrarreloj ? "Contra reloj" : "Nueva sesión") + "."
+            );
+            return;
+        }
+
         if(usarAvanzada){
 
-            guardarCamposAvanzada();
-
-            const configuracion = leerConfiguracionAvanzada();
+            const configuracion = leerConfiguracionAvanzada(
+                contrarreloj ? null : cantidad
+            );
 
             if(configuracion.error){
+                aplicarConfig(true);
                 avisoAvanzada.textContent = configuracion.error;
                 avisoAvanzada.className = "incorrecto";
-                mostrarAvisoInicio(configuracion.error);
+                avisoInicio.textContent = "";
+                avisoInicio.className = "aviso-inicio";
                 return;
             }
+
+            guardarCamposAvanzada();
 
             modo1 = configuracion.operando1.modo;
             valores1 = configuracion.operando1.valores;
@@ -1031,7 +1689,8 @@
         rangoActual = rango;
         indice1 = 0;
         indice2 = 0;
-        totalEjercicios = cantidad;
+        sesionContrarreloj = contrarreloj;
+        totalEjercicios = contrarreloj ? 0 : cantidad;
         ejerciciosResueltos = 0;
         aciertos = 0;
         bloqueado = false;
@@ -1042,15 +1701,6 @@
         iniciarCronometro();
         generarEjercicio();
         mostrarProgreso();
-
-        if(rango.fueraDeRango){
-
-            mensaje.textContent =
-                "Los números deben estar entre " +
-                VALOR_MINIMO + " y " + VALOR_MAXIMO;
-
-            mensaje.className = "incorrecto";
-        }
     }
 
     function comprobar(){
@@ -1059,20 +1709,37 @@
             return;
         }
 
-        if(totalEjercicios === 0 || ejerciciosResueltos >= totalEjercicios){
+        if(!cronometroActivo){
+            return;
+        }
+
+        if(sesionContrarreloj &&
+           performance.now() - tiempoInicio >= DURACION_CONTRARRELOJ){
+
+            finalizarSesion();
+            return;
+        }
+
+        if(!sesionContrarreloj &&
+           (totalEjercicios === 0 || ejerciciosResueltos >= totalEjercicios)){
             return;
         }
 
         const texto = respuesta.value.trim();
-        const valor = Number(texto);
 
-        if(texto === "" || !Number.isInteger(valor)){
-
+        if(texto === ""){
             mensaje.textContent = "Escribe una respuesta";
             mensaje.className = "incorrecto";
-
             return;
         }
+
+        if(!/^[+-]?\d+$/.test(texto)){
+            mensaje.textContent = "Escribe un número entero";
+            mensaje.className = "incorrecto";
+            return;
+        }
+
+        const valor = Number(texto);
 
         bloqueado = true;
         ejerciciosResueltos++;
@@ -1110,7 +1777,7 @@
             tema === "dark" ? "Modo claro" : "Modo oscuro";
 
         try{
-            localStorage.setItem("tema", tema);
+            localStorage.setItem(CLAVE_TEMA, tema);
         }catch(e){}
     }
 
@@ -1139,17 +1806,36 @@
     function guardarAyuda(visible){
 
         try{
-            localStorage.setItem("ayuda", visible ? "visible" : "oculta");
+            localStorage.setItem(CLAVE_AYUDA, visible ? "visible" : "oculta");
+        }catch(e){}
+    }
+
+    function guardarUsarAvanzada(){
+
+        try{
+            localStorage.setItem(
+                CLAVE_USAR_AVANZADA,
+                usarAvanzada ? "true" : "false"
+            );
         }catch(e){}
     }
 
     btnGenerar.addEventListener("click", function(){
-        comenzarSesion();
+        comenzarSesion(false);
+    });
+
+    btnContraReloj.addEventListener("click", function(){
+        comenzarSesion(true);
     });
 
     btnComprobar.addEventListener("click", comprobar);
 
     btnAbortar.addEventListener("click", function(){
+
+        if(!window.confirm("¿Abortar la sesión? No se guardará el progreso.")){
+            return;
+        }
+
         volverAlInicio(true);
     });
 
@@ -1173,6 +1859,51 @@
 
     btnEstadistica.addEventListener("click", function(){
         aplicarEstadistica(!estadisticaVisible());
+    });
+
+    btnVerContrarreloj.addEventListener("click", function(){
+        aplicarFiltroEstadisticas("contrarreloj");
+    });
+
+    btnVerNormales.addEventListener("click", function(){
+        aplicarFiltroEstadisticas("normales");
+    });
+
+    filtroJugador.addEventListener("change", function(){
+        filtroJugadorManual = true;
+        renderizarEstadisticas();
+    });
+
+    nombreJugador.addEventListener("change", function(){
+        guardarJugadorActual();
+        renderizarEstadisticas();
+    });
+
+    btnBorrarHistorial.addEventListener("click", function(){
+
+        if(sesiones.length === 0){
+            return;
+        }
+
+        if(!window.confirm("¿Borrar todo el historial de sesiones?")){
+            return;
+        }
+
+        sesiones = [];
+
+        try{
+            localStorage.removeItem(CLAVE_SESIONES);
+            localStorage.removeItem("sesiones");
+        }catch(e){}
+
+        actualizarFiltroJugadores(false);
+        renderizarEstadisticas();
+
+        if(menuVisible()){
+            btnCerrarMenu.focus();
+        }else if(estadisticaVisible()){
+            panelEstadistica.focus();
+        }
     });
 
     btnContar.addEventListener("click", function(){
@@ -1230,6 +1961,30 @@
             return;
         }
 
+        if(menuVisible() &&
+           e.key === "Tab" &&
+           menuLateral.contains(document.activeElement)){
+
+            const enfocables = obtenerEnfocables(menuLateral);
+
+            if(enfocables.length === 0){
+                return;
+            }
+
+            const primero = enfocables[0];
+            const ultimo = enfocables[enfocables.length - 1];
+
+            if(e.shiftKey && document.activeElement === primero){
+                e.preventDefault();
+                ultimo.focus();
+            }else if(!e.shiftKey && document.activeElement === ultimo){
+                e.preventDefault();
+                primero.focus();
+            }
+
+            return;
+        }
+
         if(e.key === "Escape" && estadisticaVisible()){
             aplicarEstadistica(false);
             btnEstadistica.focus();
@@ -1254,13 +2009,6 @@
         }
 
         aplicarEstadistica(false);
-    });
-
-    window.addEventListener("resize", function(){
-
-        if(estadisticaVisible()){
-            posicionarEstadistica();
-        }
     });
 
     respuesta.addEventListener("keydown", function(e){
@@ -1300,6 +2048,7 @@
     chkAvanzada.addEventListener("change", function(){
 
         usarAvanzada = chkAvanzada.checked;
+        guardarUsarAvanzada();
         avisoInicio.textContent = "";
         avisoInicio.className = "aviso-inicio";
         avisoAvanzada.textContent = "";
@@ -1308,8 +2057,18 @@
 
     aplicarAvanzada.addEventListener("click", function(){
 
+        const cantidad = leerCantidad();
+        const configuracion = leerConfiguracionAvanzada(cantidad);
+
+        if(configuracion.error){
+            avisoAvanzada.textContent = configuracion.error;
+            avisoAvanzada.className = "incorrecto";
+            return;
+        }
+
         usarAvanzada = true;
         chkAvanzada.checked = true;
+        guardarUsarAvanzada();
         guardarCamposAvanzada();
         avisoInicio.textContent = "";
         avisoInicio.className = "aviso-inicio";
@@ -1344,7 +2103,18 @@
     });
 
     sesiones = leerSesionesGuardadas();
-    renderizarEstadisticas();
+
+    jugadorActual = leerJugadorGuardado();
+    nombresConocidos = leerNombresGuardados();
+
+    if(jugadorActual){
+        registrarNombre(jugadorActual);
+    }
+
+    nombreJugador.value = jugadorActual;
+    actualizarDatalist();
+    actualizarFiltroJugadores(true);
+    aplicarFiltroEstadisticas(filtroEstadisticas);
     aplicarMenu(false);
     aplicarEstadistica(false);
     aplicarOpcionesContar(false);
