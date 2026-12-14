@@ -39,6 +39,10 @@
     let jugadorActual = "";
     let jugadorSesion = "";
     let filtroJugadorManual = false;
+    let tablaNumero = 2;
+    let tablaIndice = 0;
+    let tablaValores = [];
+    const TABLA_MAXIMA = 10;
 
     let configuracionesAvanzadas = {
         suma: {
@@ -130,6 +134,7 @@
     const btnGenerar = document.getElementById("btnGenerar");
     const btnContraReloj = document.getElementById("btnContraReloj");
     const nombreJugador = document.getElementById("nombreJugador");
+    const chkAyudaInicio = document.getElementById("chkAyudaInicio");
     const jugadoresConocidos = document.getElementById("jugadoresConocidos");
     const btnComprobar = document.getElementById("btnComprobar");
     const bloqueEjercicio = document.getElementById("bloqueEjercicio");
@@ -151,7 +156,9 @@
     const aplicarAvanzada = document.getElementById("aplicarAvanzada");
     const avisoAvanzada = document.getElementById("avisoAvanzada");
     const btnContar = document.getElementById("btnContar");
-    const opcionesContar = document.getElementById("opcionesContar");
+    const fondoOpcionesContar = document.getElementById("fondoOpcionesContar");
+    const ventanaOpcionesContar = document.getElementById("ventanaOpcionesContar");
+    const btnOpcionesContarSalir = document.getElementById("btnOpcionesContarSalir");
     const botonesOpcionContar = document.querySelectorAll(".btn-opcion-contar");
     const fondoConteo = document.getElementById("fondoConteo");
     const ventanaContar = document.getElementById("ventanaContar");
@@ -161,6 +168,21 @@
     const estadoContar = document.getElementById("estadoContar");
     const btnContarSiguiente = document.getElementById("btnContarSiguiente");
     const btnContarSalir = document.getElementById("btnContarSalir");
+    const btnTabla = document.getElementById("btnTabla");
+    const seleccionTabla = document.getElementById("seleccionTabla");
+    const numeroTabla = document.getElementById("numeroTabla");
+    const btnMostrarTabla = document.getElementById("btnMostrarTabla");
+    const avisoTabla = document.getElementById("avisoTabla");
+    const fondoTabla = document.getElementById("fondoTabla");
+    const ventanaTabla = document.getElementById("ventanaTabla");
+    const tituloTabla = document.getElementById("tituloTabla");
+    const resultadoTabla = document.getElementById("resultadoTabla");
+    const secuenciaTabla = document.getElementById("secuenciaTabla");
+    const anuncioTabla = document.getElementById("anuncioTabla");
+    const estadoTabla = document.getElementById("estadoTabla");
+    const btnTablaSiguiente = document.getElementById("btnTablaSiguiente");
+    const btnTablaSalir = document.getElementById("btnTablaSalir");
+    const btnTablaSalirResultado = document.getElementById("btnTablaSalirResultado");
 
     const VALOR_MINIMO = 0;
     const VALOR_MAXIMO = 20;
@@ -612,17 +634,15 @@
 
     function opcionesContarVisibles(){
 
-        return document.documentElement.getAttribute("data-contar") === "visible";
+        return document.documentElement.getAttribute("data-opciones-contar") === "visible";
     }
 
     function aplicarOpcionesContar(visible){
 
         document.documentElement.setAttribute(
-            "data-contar",
+            "data-opciones-contar",
             visible ? "visible" : "oculta"
         );
-
-        btnContar.setAttribute("aria-expanded", visible ? "true" : "false");
     }
 
     function conteoAbierto(){
@@ -706,6 +726,134 @@
         renderizarConteo();
     }
 
+    function tablaAbierta(){
+
+        return document.documentElement.getAttribute("data-tabla-modal") === "visible";
+    }
+
+    function tomarFocoModalTabla(){
+
+        if(resultadoTabla.hidden){
+            numeroTabla.focus();
+        }else{
+            ventanaTabla.focus();
+        }
+    }
+
+    function aplicarTabla(visible){
+
+        document.documentElement.setAttribute(
+            "data-tabla-modal",
+            visible ? "visible" : "oculta"
+        );
+    }
+
+    function renderizarTabla(){
+
+        while(secuenciaTabla.firstChild){
+            secuenciaTabla.removeChild(secuenciaTabla.firstChild);
+        }
+
+        for(let i = 0; i < TABLA_MAXIMA; i++){
+
+            const linea = document.createElement("div");
+            linea.className = "linea-tabla" + (i < tablaIndice ? "" : " pendiente");
+
+            linea.appendChild(document.createTextNode(
+                tablaNumero + " x " + (i + 1) + (i < tablaIndice
+                    ? " = " + tablaValores[i]
+                    : " = ?")
+            ));
+
+            secuenciaTabla.appendChild(linea);
+        }
+
+        const termino = tablaIndice >= TABLA_MAXIMA;
+
+        ponerTexto(
+            estadoTabla,
+            termino
+                ? "Tabla completa. Pulsa Salir para terminar."
+                : "Pulsa espacio para mostrar el siguiente resultado."
+        );
+
+        ponerTexto(
+            anuncioTabla,
+            termino
+                ? "Tabla completada."
+                : "Resultado " + tablaIndice + " de " + TABLA_MAXIMA + "."
+        );
+    }
+
+    function abrirTabla(){
+
+        seleccionTabla.hidden = false;
+        resultadoTabla.hidden = true;
+        avisoTabla.textContent = "";
+        avisoTabla.className = "aviso-tabla";
+        numeroTabla.value = "2";
+
+        ponerTexto(tituloTabla, "Tabla de multiplicar");
+
+        aplicarMenu(false);
+        aplicarTabla(true);
+
+        tomarFocoModalTabla();
+    }
+
+    function mostrarTabla(){
+
+        const texto = numeroTabla.value.trim();
+
+        if(!/^\d+$/.test(texto)){
+            ponerTexto(avisoTabla, "Escribe un numero entero entre 1 y 12.");
+            avisoTabla.className = "aviso-tabla incorrecto";
+            numeroTabla.focus();
+            return;
+        }
+
+        const numero = Number(texto);
+
+        if(numero < 1 || numero > 12){
+            ponerTexto(avisoTabla, "Escribe un numero entre 1 y 12.");
+            avisoTabla.className = "aviso-tabla incorrecto";
+            numeroTabla.focus();
+            return;
+        }
+
+        tablaNumero = numero;
+        tablaIndice = 0;
+        tablaValores = [];
+
+        for(let i = 1; i <= TABLA_MAXIMA; i++){
+            tablaValores.push(tablaNumero * i);
+        }
+
+        seleccionTabla.hidden = true;
+        resultadoTabla.hidden = false;
+
+        ponerTexto(tituloTabla, "Tabla del " + tablaNumero);
+        renderizarTabla();
+
+        tomarFocoModalTabla();
+    }
+
+    function cerrarTabla(){
+
+        aplicarTabla(false);
+        btnMenu.focus();
+    }
+
+    function avanzarTabla(){
+
+        if(!tablaAbierta() || resultadoTabla.hidden || tablaIndice >= TABLA_MAXIMA){
+            return;
+        }
+
+        tablaIndice++;
+        renderizarTabla();
+    }
+
     function estadisticaVisible(){
 
         return document.documentElement.getAttribute("data-estadistica") === "visible";
@@ -763,6 +911,7 @@
         aplicarMenu(false);
         aplicarEstadistica(false);
         aplicarOpcionesContar(false);
+        aplicarTabla(false);
 
         if(enfocar){
             btnGenerar.focus();
@@ -776,6 +925,7 @@
         aplicarMenu(false);
         aplicarEstadistica(false);
         aplicarOpcionesContar(false);
+        aplicarTabla(false);
     }
 
     function actualizarEtiquetaSesion(){
@@ -790,7 +940,7 @@
     function prepararSesionUI(){
 
         bloqueEjercicio.hidden = false;
-        btnComprobar.hidden = false;
+        btnComprobar.hidden = sesionContrarreloj;
         btnAyuda.hidden = false;
         ayudaVisual.hidden = false;
         cronometro.hidden = false;
@@ -1176,24 +1326,28 @@
 
         let texto =
             (sesion.operacion === "suma" ? "Suma" : "Resta") +
-            " · " + total + (total === 1 ? " ejercicio" : " ejercicios");
+            " · " + total + " ejer.";
 
         const nombre = normalizarNombre(sesion.jugador);
 
-        if(aciertosSesion !== null){
-            const porcentaje = total === 0
-                ? 0
-                : Math.min(100, Math.round((aciertosSesion / total) * 100));
-
-            texto += esContrarreloj
-                ? " · " + porcentaje + "%"
-                : " · " + aciertosSesion +
-                  (aciertosSesion === 1 ? " acierto (" : " aciertos (") +
-                  porcentaje + "%)";
+        if(esContrarreloj){
 
             if(nombre){
                 texto += " · " + nombre;
             }
+
+        }else if(aciertosSesion !== null){
+
+            const porcentaje = total === 0
+                ? 0
+                : Math.min(100, Math.round((aciertosSesion / total) * 100));
+
+            texto += " · " + porcentaje + "%";
+
+            if(nombre){
+                texto += " · " + nombre;
+            }
+
         }else if(nombre){
             texto += " · " + nombre;
         }
@@ -1226,7 +1380,7 @@
         });
     }
 
-    function renderizarResumen(lista){
+    function renderizarResumen(lista, ocultarAciertos){
 
         if(lista.length === 0){
             resumenEstadisticas.textContent = "";
@@ -1249,19 +1403,16 @@
 
         let texto =
             lista.length + (lista.length === 1 ? " sesión" : " sesiones") +
-            " · " + ejerciciosTotal +
-            (ejerciciosTotal === 1 ? " ejercicio" : " ejercicios");
+            " · " + ejerciciosTotal + " ejer.";
 
-        if(ejerciciosConAciertos > 0){
+        if(!ocultarAciertos && ejerciciosConAciertos > 0){
 
             const porcentaje = Math.min(
                 100,
                 Math.round((aciertosTotal / ejerciciosConAciertos) * 100)
             );
 
-            texto += " · " + aciertosTotal +
-                (aciertosTotal === 1 ? " acierto (" : " aciertos (") +
-                porcentaje + "%)";
+            texto += " · " + porcentaje + "%";
         }
 
         resumenEstadisticas.textContent = texto;
@@ -1300,7 +1451,8 @@
         renderizarResumen(
             filtroEstadisticas === "contrarreloj"
                 ? sesionesContrarreloj
-                : sesionesNormales
+                : sesionesNormales,
+            filtroEstadisticas === "contrarreloj"
         );
     }
 
@@ -1371,20 +1523,18 @@
             " · Aciertos: " + aciertos + " (" + porcentaje + "%)";
     }
 
-    function formatearTiempo(milisegundos, mostrarDecimas){
+    function formatearTiempo(milisegundos){
 
         const totalSegundos = Math.floor(milisegundos / 1000);
         const minutos = Math.floor(totalSegundos / 60);
         const segundos = totalSegundos % 60;
-        const base = minutos + ":" + String(segundos).padStart(2, "0");
 
-        if(!mostrarDecimas){
-            return base;
-        }
+        return minutos + ":" + String(segundos).padStart(2, "0");
+    }
 
-        const decimas = Math.floor((milisegundos % 1000) / 100);
+    function formatearPromedio(milisegundos){
 
-        return base + "." + decimas;
+        return (milisegundos / 1000).toFixed(1) + " s";
     }
 
     function actualizarCronometro(){
@@ -1532,10 +1682,7 @@
             : Math.round((aciertos / base) * 100);
 
         const promedio = ejerciciosResueltos > 0
-            ? formatearTiempo(
-                Math.round(milisegundosFinales / ejerciciosResueltos),
-                true
-            )
+            ? formatearPromedio(milisegundosFinales / ejerciciosResueltos)
             : null;
 
         progreso.textContent = sesionContrarreloj
@@ -1761,6 +1908,11 @@
 
         mostrarProgreso();
 
+        if(sesionContrarreloj && valor === resultado){
+            avanzarSesion();
+            return;
+        }
+
         temporizador = setTimeout(avanzarSesion, 1200);
     }
 
@@ -1791,6 +1943,8 @@
         btnAyuda.textContent = visible
             ? "Ocultar ayuda visual"
             : "Mostrar ayuda visual";
+
+        chkAyudaInicio.checked = visible;
     }
 
     function aplicarAyuda(visible){
@@ -1907,7 +2061,17 @@
     });
 
     btnContar.addEventListener("click", function(){
-        aplicarOpcionesContar(!opcionesContarVisibles());
+        aplicarOpcionesContar(true);
+        ventanaOpcionesContar.focus();
+    });
+
+    fondoOpcionesContar.addEventListener("click", function(){
+        aplicarOpcionesContar(false);
+    });
+
+    btnOpcionesContarSalir.addEventListener("click", function(){
+        aplicarOpcionesContar(false);
+        btnMenu.focus();
     });
 
     botonesOpcionContar.forEach(function(boton){
@@ -1920,7 +2084,92 @@
     btnContarSalir.addEventListener("click", cerrarConteo);
     btnContarSiguiente.addEventListener("click", avanzarConteo);
 
+    btnTabla.addEventListener("click", abrirTabla);
+
+    btnMostrarTabla.addEventListener("click", mostrarTabla);
+
+    numeroTabla.addEventListener("keydown", function(e){
+
+        if(e.key === "Enter"){
+            e.preventDefault();
+            mostrarTabla();
+        }
+    });
+
+    fondoTabla.addEventListener("click", cerrarTabla);
+    btnTablaSalir.addEventListener("click", cerrarTabla);
+    btnTablaSalirResultado.addEventListener("click", cerrarTabla);
+    btnTablaSiguiente.addEventListener("click", avanzarTabla);
+
     document.addEventListener("keydown", function(e){
+
+        if(tablaAbierta()){
+
+            if(!resultadoTabla.hidden && numeroTabla !== document.activeElement &&
+               (e.key === " " || e.code === "Space" || e.key === "Spacebar") &&
+               !e.target.closest("button")){
+                e.preventDefault();
+                avanzarTabla();
+                return;
+            }
+
+            if(e.key === "Escape"){
+                e.preventDefault();
+                cerrarTabla();
+                return;
+            }
+
+            if(e.key === "Tab"){
+                const botones = resultadoTabla.hidden
+                    ? [btnMostrarTabla, btnTablaSalir]
+                    : [btnTablaSiguiente, btnTablaSalirResultado];
+                const indice = botones.indexOf(document.activeElement);
+
+                if(e.shiftKey){
+                    if(indice <= 0){
+                        e.preventDefault();
+                        btnTablaSalir.focus();
+                    }
+                }else if(indice === -1 || indice === botones.length - 1){
+                    e.preventDefault();
+                    btnTablaSiguiente.focus();
+                }
+
+                return;
+            }
+
+
+            return;
+        }
+
+        if(opcionesContarVisibles()){
+
+            if(e.key === "Escape"){
+                e.preventDefault();
+                aplicarOpcionesContar(false);
+                btnMenu.focus();
+                return;
+            }
+
+            if(e.key === "Tab"){
+                const botones = Array.prototype.slice.call(
+                    ventanaOpcionesContar.querySelectorAll("button")
+                );
+                const indice = botones.indexOf(document.activeElement);
+
+                if(e.shiftKey && indice <= 0){
+                    e.preventDefault();
+                    botones[botones.length - 1].focus();
+                }else if(!e.shiftKey && indice === botones.length - 1){
+                    e.preventDefault();
+                    botones[0].focus();
+                }
+
+                return;
+            }
+
+            return;
+        }
 
         if(conteoAbierto()){
 
@@ -2019,6 +2268,23 @@
         }
     });
 
+    respuesta.addEventListener("input", function(){
+
+        if(!sesionContrarreloj || bloqueado || !cronometroActivo){
+            return;
+        }
+
+        const texto = respuesta.value.trim();
+
+        if(!/^\d+$/.test(texto)){
+            return;
+        }
+
+        if(Number(texto) === calcularResultado(numero1, numero2)){
+            comprobar();
+        }
+    });
+
     if(btnOperacion){
 
         btnOperacion.addEventListener("click", function(){
@@ -2038,6 +2304,12 @@
 
         aplicarAyuda(!ayudaVisible());
         guardarAyuda(ayudaVisible());
+    });
+
+    chkAyudaInicio.addEventListener("change", function(){
+
+        aplicarAyuda(chkAyudaInicio.checked);
+        guardarAyuda(chkAyudaInicio.checked);
     });
 
     btnConfigAvanzada.addEventListener("click", function(){
@@ -2119,6 +2391,7 @@
     aplicarEstadistica(false);
     aplicarOpcionesContar(false);
     aplicarConteo(false);
+    aplicarTabla(false);
 
     actualizarOperacion("suma");
     btnTema.textContent = esTemaOscuro() ? "Modo claro" : "Modo oscuro";

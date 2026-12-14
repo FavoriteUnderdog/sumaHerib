@@ -22,6 +22,8 @@ La UI se controla con atributos en `<html>`, y el CSS muestra u oculta secciones
 - `data-estadistica`: panel de estadísticas
 - `data-contar`: opciones de conteo
 - `data-conteo`: modal "Contar en saltos"
+- `data-tabla`: opciones para elegir el n?mero de la tabla
+- `data-tabla-modal`: modal de la tabla de multiplicar
 - `data-ayuda`: ayuda visual con puntos
 
 El estado de la partida vive en variables del módulo: `numero1`, `numero2`, `totalEjercicios`, `ejerciciosResueltos`, `aciertos`, `bloqueado`, `operacion`, `rangoActual`, etc.
@@ -31,8 +33,8 @@ El estado de la partida vive en variables del módulo: `numero1`, `numero2`, `to
 1. El usuario puede escribir un nombre opcional (con autocompletado de nombres usados) y elige mínimo, máximo y cantidad (1–100; operandos de 0–20), o activa la configuración avanzada.
 2. **Nueva sesión** → `comenzarSesion(false)` valida datos, fija el rango, reinicia contadores, inicia el cronómetro y genera el primer ejercicio.
 3. **⏱ Contra reloj** → `comenzarSesion(true)` usa la misma validación y configuración, pero no limita la cantidad de operaciones: hay 60 segundos para resolver todas las que se pueda.
-4. **Comprobar** (botón o `Enter`) → `comprobar()` evalúa la respuesta, suma acierto, bloquea la entrada 1,2 s y avanza.
-5. Al terminar los ejercicios (o al agotarse el minuto) → `finalizarSesion()` guarda la sesión, muestra aciertos, porcentaje, tiempo total y **tiempo promedio por operación** (con décimas).
+4. **Comprobar** (botón o `Enter`) → `comprobar()` evalúa la respuesta, suma acierto, bloquea la entrada 1,2 s y avanza. En **⏱ Contra reloj** no se muestra el botón: al escribir el resultado correcto se pasa de inmediato a la siguiente operación, y `Enter` sigue sirviendo para registrar una respuesta incorrecta.
+5. Al terminar los ejercicios (o al agotarse el minuto) → `finalizarSesion()` guarda la sesión, muestra aciertos, porcentaje, tiempo total y **tiempo promedio por operación** en segundos (con una décima).
 6. **Abortar** pide confirmación y **Volver al inicio** reinician el estado.
 
 ### Modos de operación
@@ -48,10 +50,11 @@ El estado de la partida vive en variables del módulo: `numero1`, `numero2`, `to
 ## Otras funciones
 
 - **Tema claro/oscuro** persistido en `localStorage` (`sumaHerib:tema`); si no hay preferencia guardada se usa la del sistema (`prefers-color-scheme`).
-- **Ayuda visual**: dibuja puntos azules/rojos con la cantidad de cada operando (`data-ayuda`, guardada en `sumaHerib:ayuda`).
-- **Contra reloj**: 60 segundos fijos y operaciones ilimitadas; el cronómetro muestra el tiempo restante y el progreso cuenta aciertos y operaciones resueltas. Un lector de pantalla anuncia los 30, 10 y últimos 5 segundos.
-- **Estadísticas**: últimas 30 sesiones (`MAX_SESIONES`) guardadas en `localStorage` bajo `sumaHerib:sesiones`. El panel tiene un selector de **Jugador** (Todos, nombres usados y Sin nombre) y dos filtros, **⏱ Contra reloj** y **Sesiones normales**, que muestran un apartado cada vez; por defecto se abre en Contra reloj. Bajo los filtros aparece un **resumen** del jugador y modo seleccionados (sesiones, ejercicios, aciertos y porcentaje). Cada sesión muestra el **nombre del jugador** junto al porcentaje de aciertos. Las sesiones contra reloj se identifican con `modo: "contrarreloj"`, omiten el tiempo y muestran solo el porcentaje de aciertos. El panel aparece centrado en la pantalla y se cierra con clic fuera o `Escape`. El historial se borra desde la parte inferior del menú lateral, sin perder los nombres conocidos.
-- **Contar en saltos**: modal de 2, 3, 4 o 5 en 5, hasta 100, avanzando con el botón o la barra espaciadora; incluye trampa de foco y `Escape`.
+- **Ayuda visual**: casilla junto al campo **Nombre** para activarla o desactivarla antes de empezar (sesión normal o contra reloj); dibuja puntos azules/rojos con la cantidad de cada operando. El botón de la sesión también la cambia y mantiene la casilla sincronizada (`data-ayuda`, guardada en `sumaHerib:ayuda`).
+- **Contra reloj**: 60 segundos fijos y operaciones ilimitadas; el cronómetro muestra el tiempo restante y el progreso cuenta aciertos y operaciones resueltas. No tiene botón **Comprobar**: al escribir el resultado correcto avanza al instante, y `Enter` registra una respuesta incorrecta. Un lector de pantalla anuncia los 30, 10 y últimos 5 segundos.
+- **Estadísticas**: últimas 30 sesiones (`MAX_SESIONES`) guardadas en `localStorage` bajo `sumaHerib:sesiones`. El panel tiene un selector de **Jugador** (Todos, nombres usados y Sin nombre) y dos filtros, **⏱ Contra reloj** y **Sesiones normales**, que muestran un apartado cada vez; por defecto se abre en Contra reloj. Bajo los filtros aparece un **resumen** del jugador y modo seleccionados (sesiones, ejercicios abreviados como `ejer.` y, en sesiones normales, el porcentaje). Las sesiones contra reloj se identifican con `modo: "contrarreloj"`, omiten el tiempo y el porcentaje de aciertos (siempre es 100%). Cada sesión muestra el **nombre del jugador** junto al porcentaje de aciertos (solo el porcentaje, sin la cantidad de aciertos) o al final de la línea en contra reloj. El panel aparece centrado en la pantalla y se cierra con clic fuera o `Escape`. El historial se borra desde la parte inferior del menú lateral, sin perder los nombres conocidos.
+- **Contar en saltos**: popup centrado con opciones de 2 en 2 a 10 en 10, hasta 100, avanzando con el bot?n o la barra espaciadora; incluye trampa de foco y `Escape`.
+- **Tabla de multiplicar**: desde el men? lateral se elige un n?mero del 1 al 12 y se abre un modal centrado con la tabla del 1 al 12 sin resultados (`n ? m = ?`). Cada pulsaci?n de la barra espaciadora (o del bot?n **Siguiente**) revela el siguiente resultado, de `2 ? 1` a `2 ? 12`. Incluye trampa de foco y `Escape`.
 - **Accesibilidad**: `aria-live`, `aria-expanded`, panel con foco gestionado, etiquetas ARIA en los gráficos, foco visible y menú cerrado con `inert` para que no sea tabulable.
 
 ## Persistencia (`localStorage`)
@@ -75,7 +78,7 @@ Las claves antiguas (`tema`, `ayuda`, `configAvanzada`, `sesiones`) se migran au
 - **Generación**: `generarValoresAvanzada`, `generarEjercicio`, `crearPuntos`.
 - **Sesión**: `comenzarSesion`, `comprobar`, `avanzarSesion`, `finalizarSesion`, `volverAlInicio`.
 - **UI/estado**: `aplicarMenu`, `aplicarConfig`, `aplicarEstadistica`, `aplicarTema`, `aplicarAyuda`, `aplicarConteo`.
-- **Cronómetro**: `iniciarCronometro`, `detenerCronometro`, `reiniciarCronometro`.
+- **Cronómetro**: `iniciarCronometro`, `detenerCronometro`, `reiniciarCronometro`, `formatearTiempo`, `formatearPromedio`.
 - **Estadísticas**: `normalizarNombre`, `registrarNombre`, `actualizarFiltroJugadores`, `sesionCoincideJugador`, `leerSesionesGuardadas`, `guardarSesion`, `renderizarEstadisticas`, `renderizarResumen`.
 - Al final se registran todos los listeners y se inicializa el estado.
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-vista="inicio" data-config="oculta" data-menu="oculta" data-estadistica="oculta" data-contar="oculta" data-conteo="oculta">
+<html lang="es" data-vista="inicio" data-config="oculta" data-menu="oculta" data-estadistica="oculta" data-conteo="oculta" data-opciones-contar="oculta" data-tabla-modal="oculta">
 <head>
     <link rel="icon" type="image/png" href="images/iconosinbg.png">
     <meta charset="UTF-8">
@@ -32,7 +32,7 @@
             document.documentElement.setAttribute("data-ayuda", ayuda);
         })();
     </script>
-    <link rel="stylesheet" href="csssuma.css?v=21">
+    <link rel="stylesheet" href="csssuma.css?v=27">
 </head>
 <body>
 
@@ -53,14 +53,11 @@
         </div>
 
         <div class="menu-seccion">
-            <button id="btnContar" class="btn-contar" type="button" aria-expanded="false" aria-controls="opcionesContar">Contar en saltos</button>
+            <button id="btnContar" class="btn-contar" type="button">Contar en saltos</button>
+        </div>
 
-            <div id="opcionesContar" class="opciones-contar">
-                <button class="btn-opcion-contar" type="button" data-paso="2">De 2 en 2</button>
-                <button class="btn-opcion-contar" type="button" data-paso="3">De 3 en 3</button>
-                <button class="btn-opcion-contar" type="button" data-paso="4">De 4 en 4</button>
-                <button class="btn-opcion-contar" type="button" data-paso="5">De 5 en 5</button>
-            </div>
+        <div class="menu-seccion">
+            <button id="btnTabla" class="btn-tabla" type="button">Tabla de multiplicar</button>
         </div>
 
         <div class="menu-seccion menu-seccion-eliminar">
@@ -125,10 +122,17 @@
                     <input type="number" id="cantidad" value="10" min="1" max="100" step="1">
                 </label>
 
-                <label class="campo-nombre" for="nombreJugador">
-                    Nombre:
-                    <input type="text" id="nombreJugador" maxlength="20" autocomplete="off" list="jugadoresConocidos" placeholder="Opcional">
-                </label>
+                <div class="campo-nombre">
+                    <label for="nombreJugador">
+                        Nombre:
+                        <input type="text" id="nombreJugador" maxlength="20" autocomplete="off" list="jugadoresConocidos" placeholder="Opcional">
+                    </label>
+
+                    <label class="campo-ayuda-inicio" for="chkAyudaInicio">
+                        <input type="checkbox" id="chkAyudaInicio">
+                        Ayuda visual
+                    </label>
+                </div>
 
                 <button id="btnGenerar" type="button">Nueva sesión</button>
                 <button id="btnContraReloj" type="button">⏱ Contra reloj (1 min)</button>
@@ -250,6 +254,26 @@
 
     </div>
 
+    <div id="fondoOpcionesContar" class="fondo-conteo"></div>
+
+    <div id="ventanaOpcionesContar" class="ventana-contar" role="dialog" aria-modal="true" aria-labelledby="tituloOpcionesContar" tabindex="-1">
+        <h2 id="tituloOpcionesContar">Contar en saltos</h2>
+        <div id="opcionesContar" class="opciones-contar">
+            <button class="btn-opcion-contar" type="button" data-paso="2">De 2 en 2</button>
+            <button class="btn-opcion-contar" type="button" data-paso="3">De 3 en 3</button>
+            <button class="btn-opcion-contar" type="button" data-paso="4">De 4 en 4</button>
+            <button class="btn-opcion-contar" type="button" data-paso="5">De 5 en 5</button>
+            <button class="btn-opcion-contar" type="button" data-paso="6">De 6 en 6</button>
+            <button class="btn-opcion-contar" type="button" data-paso="7">De 7 en 7</button>
+            <button class="btn-opcion-contar" type="button" data-paso="8">De 8 en 8</button>
+            <button class="btn-opcion-contar" type="button" data-paso="9">De 9 en 9</button>
+            <button class="btn-opcion-contar" type="button" data-paso="10">De 10 en 10</button>
+        </div>
+        <div class="acciones-conteo">
+            <button id="btnOpcionesContarSalir" class="btn-salir" type="button">Salir</button>
+        </div>
+    </div>
+
     <div id="fondoConteo" class="fondo-conteo"></div>
 
     <div id="ventanaContar" class="ventana-contar" role="dialog" aria-modal="true" aria-labelledby="tituloContar" aria-describedby="estadoContar" tabindex="-1">
@@ -264,7 +288,36 @@
         </div>
     </div>
 
-    <script src="jssuma.js?v=28"></script>
+    <div id="fondoTabla" class="fondo-conteo"></div>
+
+    <div id="ventanaTabla" class="ventana-contar" role="dialog" aria-modal="true" aria-labelledby="tituloTabla" aria-describedby="estadoTabla" tabindex="-1">
+        <h2 id="tituloTabla">Tabla de multiplicar</h2>
+
+        <div id="seleccionTabla" class="seleccion-tabla">
+            <label class="campo-tabla" for="numeroTabla">
+                Numero (1-12)
+                <input type="number" id="numeroTabla" min="1" max="12" value="2" step="1">
+            </label>
+            <p id="avisoTabla" class="aviso-tabla" aria-live="polite"></p>
+            <div class="acciones-conteo">
+                <button id="btnMostrarTabla" class="btn-opcion-tabla" type="button">Mostrar tabla</button>
+                <button id="btnTablaSalir" class="btn-salir" type="button">Salir</button>
+            </div>
+        </div>
+
+        <div id="resultadoTabla" hidden>
+            <div id="secuenciaTabla" class="secuencia-tabla" aria-live="off"></div>
+            <p id="anuncioTabla" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+            <p id="estadoTabla">Pulsa espacio para mostrar el siguiente resultado.</p>
+
+            <div class="acciones-conteo">
+                <button id="btnTablaSiguiente" type="button">Siguiente</button>
+                <button id="btnTablaSalirResultado" class="btn-salir" type="button">Salir</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="jssuma.js?v=40"></script>
 
 </body>
 </html>
