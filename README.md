@@ -1,6 +1,6 @@
 # Documentación — sumaHerib
 
-Aplicación web estática para que niños practiquen **sumas y restas**, con cronómetro, un modo **contra reloj**, estadísticas por nombre y una actividad extra de **contar en saltos**. No usa frameworks ni backend: HTML + CSS + JavaScript puro.
+Aplicación web estática para que niños practiquen **sumas, restas, multiplicaciones y divisiones exactas**, con cronómetro, un modo **contra reloj**, estadísticas por nombre y una actividad extra de **contar en saltos**. No usa frameworks ni backend: HTML + CSS + JavaScript puro.
 
 ## Estructura
 
@@ -20,9 +20,8 @@ La UI se controla con atributos en `<html>`, y el CSS muestra u oculta secciones
 - `data-menu`: menú lateral
 - `data-config`: configuración avanzada
 - `data-estadistica`: panel de estadísticas
-- `data-contar`: opciones de conteo
+- `data-opciones-contar`: opciones de "Contar en saltos"
 - `data-conteo`: modal "Contar en saltos"
-- `data-tabla`: opciones para elegir el n?mero de la tabla
 - `data-tabla-modal`: modal de la tabla de multiplicar
 - `data-ayuda`: ayuda visual con puntos
 
@@ -30,7 +29,7 @@ El estado de la partida vive en variables del módulo: `numero1`, `numero2`, `to
 
 ## Flujo de una sesión
 
-1. El usuario puede escribir un nombre opcional (con autocompletado de nombres usados) y elige mínimo, máximo y cantidad (1–100; operandos de 0–20), o activa la configuración avanzada.
+1. El usuario puede escribir un nombre opcional (con autocompletado de nombres usados) y elige mínimo, máximo y cantidad (1–100; operandos de 0–100), o activa la configuración avanzada.
 2. **Nueva sesión** → `comenzarSesion(false)` valida datos, fija el rango, reinicia contadores, inicia el cronómetro y genera el primer ejercicio.
 3. **⏱ Contra reloj** → `comenzarSesion(true)` usa la misma validación y configuración, pero no limita la cantidad de operaciones: hay 60 segundos para resolver todas las que se pueda.
 4. **Comprobar** (botón o `Enter`) → `comprobar()` evalúa la respuesta, suma acierto, bloquea la entrada 1,2 s y avanza. En **⏱ Contra reloj** no se muestra el botón: al escribir el resultado correcto se pasa de inmediato a la siguiente operación, y `Enter` sigue sirviendo para registrar una respuesta incorrecta.
@@ -41,11 +40,13 @@ El estado de la partida vive en variables del módulo: `numero1`, `numero2`, `to
 
 - **Suma**: operandos aleatorios dentro del rango.
 - **Resta**: se garantiza que el minuendo sea ≥ sustraendo (intercambio automático).
+- **Multiplicación**: operandos aleatorios dentro del rango.
+- **División**: solo divisiones **exactas** (sin decimales). En modo aleatorio se eligen pares dividendo/divisor compatibles con el rango; en configuración avanzada se valida que no haya divisor 0 y que la división sea exacta.
 - **Configuración avanzada** (por operación): cada operando puede ser
   - `aleatorio`: usa el rango básico,
   - `fijo`: un único número,
   - `lista`: se recorre en orden cíclico hasta completar la cantidad.
-  En resta se valida que el sustraendo no supere al minuendo.
+  En resta se valida que el sustraendo no supere al minuendo. En división se valida divisor distinto de 0 y resultado exacto.
 
 ## Otras funciones
 

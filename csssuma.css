@@ -94,7 +94,7 @@ h1,h2,h3{
 .barra-superior{
     display:flex;
     justify-content:space-between;
-    align-items:center;
+    align-items:flex-start;
     gap:10px;
     margin-bottom:10px;
 }
@@ -351,6 +351,12 @@ h1,h2,h3{
     font-size:14px;
 }
 
+.simbolo-estadistica{
+    font-size:1.25em;
+    font-weight:bold;
+    line-height:1;
+}
+
 .menu-vacio{
     margin:0;
     font-size:14px;
@@ -467,6 +473,20 @@ button:hover{
     font-weight:bold;
 }
 
+.selector-operacion{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:2px;
+}
+
+.signo-operacion{
+    font-size:20px;
+    line-height:1;
+    font-weight:bold;
+    opacity:.85;
+}
+
 .btn-tema{
     background:transparent;
     color:var(--texto);
@@ -567,7 +587,7 @@ button:hover{
     visibility:visible;
 }
 
-[data-tabla-modal="visible"] .fondo-tabla{
+[data-tabla-modal="visible"] #fondoTabla{
     opacity:1;
     visibility:visible;
 }

@@ -52,6 +52,14 @@
         resta: {
             operando1: { modo: "fijo", valor: "9" },
             operando2: { modo: "lista", valor: "1, 2, 5" }
+        },
+        multiplicacion: {
+            operando1: { modo: "aleatorio", valor: "2" },
+            operando2: { modo: "lista", valor: "2, 3, 4, 5" }
+        },
+        division: {
+            operando1: { modo: "aleatorio", valor: "12" },
+            operando2: { modo: "fijo", valor: "2" }
         }
     };
 
@@ -87,16 +95,24 @@
         if(guardadoAvanzado){
             const datos = JSON.parse(guardadoAvanzado);
 
-            if(datos && datos.suma && datos.resta){
+            if(datos && typeof datos === "object"){
                 configuracionesAvanzadas = {
-                    suma: {
-                        operando1: leerGuardado(datos.suma.operando1, "fijo", "8"),
-                        operando2: leerGuardado(datos.suma.operando2, "lista", "3, 4, 2")
-                    },
-                    resta: {
-                        operando1: leerGuardado(datos.resta.operando1, "fijo", "9"),
-                        operando2: leerGuardado(datos.resta.operando2, "lista", "1, 2, 5")
-                    }
+                    suma: leerConfiguracionOperacion(
+                        datos.suma,
+                        configuracionesAvanzadas.suma
+                    ),
+                    resta: leerConfiguracionOperacion(
+                        datos.resta,
+                        configuracionesAvanzadas.resta
+                    ),
+                    multiplicacion: leerConfiguracionOperacion(
+                        datos.multiplicacion,
+                        configuracionesAvanzadas.multiplicacion
+                    ),
+                    division: leerConfiguracionOperacion(
+                        datos.division,
+                        configuracionesAvanzadas.division
+                    )
                 };
             }
         }
@@ -114,6 +130,7 @@
     const tituloGrupo1 = document.getElementById("tituloGrupo1");
     const tituloGrupo2 = document.getElementById("tituloGrupo2");
     const btnOperacion = document.getElementById("btnOperacion");
+    const signoOperacion = document.getElementById("signoOperacion");
     const btnMenu = document.getElementById("btnMenu");
     const btnCerrarMenu = document.getElementById("btnCerrarMenu");
     const menuLateral = document.getElementById("menuLateral");
@@ -185,7 +202,7 @@
     const btnTablaSalirResultado = document.getElementById("btnTablaSalirResultado");
 
     const VALOR_MINIMO = 0;
-    const VALOR_MAXIMO = 20;
+    const VALOR_MAXIMO = 100;
     const CANTIDAD_MINIMA = 1;
     const CANTIDAD_MAXIMA = 100;
     const MAX_SESIONES = 30;
@@ -288,6 +305,33 @@
         return cantidad;
     }
 
+    function esOperacionValida(valor){
+        return valor === "suma" || valor === "resta" ||
+            valor === "multiplicacion" || valor === "division";
+    }
+
+    function nombreOperacion(valor){
+        const nombres = {
+            suma: "Suma",
+            resta: "Resta",
+            multiplicacion: "Multiplicación",
+            division: "División"
+        };
+
+        return nombres[valor] || "Suma";
+    }
+
+    function simboloOperacion(valor){
+        const simbolos = {
+            suma: "+",
+            resta: "−",
+            multiplicacion: "×",
+            division: "÷"
+        };
+
+        return simbolos[valor] || "+";
+    }
+
     function leerGuardado(datos, modoPorDefecto, valorPorDefecto){
 
         if(!datos){
@@ -301,6 +345,26 @@
             ? String(datos.valor) : valorPorDefecto;
 
         return { modo: modo, valor: valor };
+    }
+
+    function leerConfiguracionOperacion(datos, valoresPorDefecto){
+        const base = valoresPorDefecto || {
+            operando1: { modo: "aleatorio", valor: "1" },
+            operando2: { modo: "aleatorio", valor: "1" }
+        };
+
+        return {
+            operando1: leerGuardado(
+                datos && datos.operando1,
+                base.operando1.modo,
+                base.operando1.valor
+            ),
+            operando2: leerGuardado(
+                datos && datos.operando2,
+                base.operando2.modo,
+                base.operando2.valor
+            )
+        };
     }
 
     function guardarCamposAvanzada(){
@@ -350,10 +414,17 @@
         modo2Select.value = configuracion.operando2.modo;
         valor2Input.value = configuracion.operando2.valor;
 
-        ponerTexto(tituloOperando1, operacion === "suma"
-            ? "Primer sumando" : "Minuendo");
-        ponerTexto(tituloOperando2, operacion === "suma"
-            ? "Segundo sumando" : "Sustraendo");
+        const etiquetas = {
+            suma: ["Primer sumando", "Segundo sumando"],
+            resta: ["Minuendo", "Sustraendo"],
+            multiplicacion: ["Primer factor", "Segundo factor"],
+            division: ["Dividendo", "Divisor"]
+        };
+
+        const textos = etiquetas[operacion] || etiquetas.suma;
+
+        ponerTexto(tituloOperando1, textos[0]);
+        ponerTexto(tituloOperando2, textos[1]);
         ponerTexto(aplicarAvanzada, "Aplicar configuración avanzada");
 
         actualizarCampoValor(
@@ -421,20 +492,60 @@
         return { modo: modo, valores: valores };
     }
 
+    function esDivisionExacta(dividendo, divisor){
+        return divisor !== 0 && dividendo % divisor === 0;
+    }
+
+    function hayDivisionExactaEnRango(dividendo, min, max){
+        const inicio = Math.max(min, 1);
+        const fin = dividendo === 0 ? max : Math.min(max, Math.abs(dividendo));
+
+        for(let divisor = inicio; divisor <= fin; divisor++){
+            if(esDivisionExacta(dividendo, divisor)){
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    function hayDivisionExactaEntreRangos(minDividendo, maxDividendo, minDivisor, maxDivisor){
+        const inicioDivisor = Math.max(minDivisor, 1);
+        const finDivisor = maxDivisor;
+
+        if(inicioDivisor > finDivisor){
+            return false;
+        }
+
+        for(let divisor = inicioDivisor; divisor <= finDivisor; divisor++){
+            const minimoMultiplo = Math.ceil(Math.max(minDividendo, divisor) / divisor) * divisor;
+
+            if(minimoMultiplo <= maxDividendo){
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     function leerConfiguracionAvanzada(cantidad){
 
-        const nombre1 = operacion === "suma"
-            ? "el primer sumando" : "el minuendo";
-        const nombre2 = operacion === "suma"
-            ? "el segundo sumando" : "el sustraendo";
+        const nombres = {
+            suma: ["el primer sumando", "el segundo sumando"],
+            resta: ["el minuendo", "el sustraendo"],
+            multiplicacion: ["el primer factor", "el segundo factor"],
+            division: ["el dividendo", "el divisor"]
+        };
 
-        const operando1 = leerOperando(modo1Select, valor1Input, nombre1);
+        const partes = nombres[operacion] || nombres.suma;
+
+        const operando1 = leerOperando(modo1Select, valor1Input, partes[0]);
 
         if(operando1.error){
             return operando1;
         }
 
-        const operando2 = leerOperando(modo2Select, valor2Input, nombre2);
+        const operando2 = leerOperando(modo2Select, valor2Input, partes[1]);
 
         if(operando2.error){
             return operando2;
@@ -460,6 +571,80 @@
                 if(sustraendo > minuendo){
                     return {
                         error: "El sustraendo no puede ser mayor que el minuendo"
+                    };
+                }
+            }
+        }
+
+        if(operacion === "division"){
+
+            if(operando2.modo !== "aleatorio" &&
+               operando2.valores.some(function(valor){
+                   return valor === 0;
+               })){
+                return { error: "El divisor no puede ser 0" };
+            }
+
+            if(operando1.modo !== "aleatorio" &&
+               operando2.modo !== "aleatorio"){
+
+                const repeticiones = Number.isInteger(cantidad) && cantidad > 0
+                    ? cantidad
+                    : calcularCicloAvanzado(operando1, operando2);
+
+                for(let i = 0; i < repeticiones; i++){
+
+                    const dividendo = obtenerValorFijo(
+                        operando1.modo, operando1.valores, i
+                    );
+                    const divisor = obtenerValorFijo(
+                        operando2.modo, operando2.valores, i
+                    );
+
+                    if(!esDivisionExacta(dividendo, divisor)){
+                        return {
+                            error: "La división debe ser exacta (sin decimales)"
+                        };
+                    }
+                }
+            }
+
+            if(operando1.modo === "aleatorio" &&
+               operando2.modo !== "aleatorio"){
+
+                const rango = leerRango();
+                const min = rango ? rango.min : VALOR_MINIMO;
+                const max = rango ? rango.max : VALOR_MAXIMO;
+
+                const imposible = operando2.valores.some(function(divisor){
+
+                    const maxMultiplo = Math.floor(max / Math.abs(divisor));
+                    const minMultiplo = Math.ceil(min / Math.abs(divisor));
+
+                    return minMultiplo > maxMultiplo;
+                });
+
+                if(imposible){
+                    return {
+                        error: "No hay divisiones exactas con ese rango y ese divisor. Ajusta el rango o la configuración."
+                    };
+                }
+            }
+
+            if(operando1.modo !== "aleatorio" &&
+               operando2.modo === "aleatorio"){
+
+                const rango = leerRango();
+                const min = rango ? rango.min : VALOR_MINIMO;
+                const max = rango ? rango.max : VALOR_MAXIMO;
+
+                const imposible = operando1.valores.some(function(dividendo){
+                    return !hayDivisionExactaEnRango(dividendo, min, max);
+                });
+
+                if(imposible){
+                    return {
+                        error: "No hay divisiones exactas para ese dividendo dentro del rango. Ajusta el rango o la configuración."
                     };
                 }
             }
@@ -500,7 +685,7 @@
 
     function generarValoresAvanzada(){
 
-        if(operacion === "suma"){
+        if(operacion === "suma" || operacion === "multiplicacion"){
 
             numero1 = modo1 === "aleatorio"
                 ? aleatorio(rangoActual.min, rangoActual.max)
@@ -521,15 +706,82 @@
             return;
         }
 
-        if(modo1 === "aleatorio" && modo2 === "aleatorio"){
+        if(operacion === "resta"){
 
-            numero1 = aleatorio(rangoActual.min, rangoActual.max);
-            numero2 = aleatorio(rangoActual.min, rangoActual.max);
+            if(modo1 === "aleatorio" && modo2 === "aleatorio"){
 
-            if(numero1 < numero2){
-                [numero1, numero2] = [numero2, numero1];
+                numero1 = aleatorio(rangoActual.min, rangoActual.max);
+                numero2 = aleatorio(rangoActual.min, rangoActual.max);
+
+                if(numero1 < numero2){
+                    [numero1, numero2] = [numero2, numero1];
+                }
+
+                return;
             }
 
+            if(modo1 === "aleatorio"){
+
+                numero2 = obtenerValorFijo(modo2, valores2, indice2);
+
+                if(modo2 === "lista"){
+                    indice2++;
+                }
+
+                const min = Math.max(rangoActual.min, numero2);
+                const max = Math.max(rangoActual.max, numero2);
+
+                numero1 = aleatorio(min, max);
+                return;
+            }
+
+            numero1 = obtenerValorFijo(modo1, valores1, indice1);
+
+            if(modo1 === "lista"){
+                indice1++;
+            }
+
+            if(modo2 === "aleatorio"){
+
+                const maxSustraendo = Math.min(rangoActual.max, numero1);
+                const minSustraendo = Math.min(rangoActual.min, maxSustraendo);
+
+                numero2 = aleatorio(minSustraendo, maxSustraendo);
+                return;
+            }
+
+            numero2 = obtenerValorFijo(modo2, valores2, indice2);
+
+            if(modo2 === "lista"){
+                indice2++;
+            }
+
+            return;
+        }
+
+        if(modo1 === "aleatorio" && modo2 === "aleatorio"){
+
+            const pares = [];
+
+            for(let divisor = Math.max(rangoActual.min, 1); divisor <= rangoActual.max; divisor++){
+
+                for(let dividendo = rangoActual.min; dividendo <= rangoActual.max; dividendo++){
+
+                    if(esDivisionExacta(dividendo, divisor)){
+                        pares.push([dividendo, divisor]);
+                    }
+                }
+            }
+
+            if(pares.length === 0){
+                numero1 = 0;
+                numero2 = 1;
+                return;
+            }
+
+            const elegido = pares[aleatorio(0, pares.length - 1)];
+            numero1 = elegido[0];
+            numero2 = elegido[1];
             return;
         }
 
@@ -541,10 +793,21 @@
                 indice2++;
             }
 
-            const min = Math.max(rangoActual.min, numero2);
-            const max = Math.max(rangoActual.max, numero2);
+            if(numero2 === 0){
+                numero1 = 0;
+                numero2 = 1;
+                return;
+            }
 
-            numero1 = aleatorio(min, max);
+            const maxMultiplo = Math.floor(rangoActual.max / Math.abs(numero2));
+            const minMultiplo = Math.ceil(rangoActual.min / Math.abs(numero2));
+
+            if(minMultiplo > maxMultiplo){
+                numero1 = numero2 * aleatorio(rangoActual.min, rangoActual.max);
+                return;
+            }
+
+            numero1 = numero2 * aleatorio(minMultiplo, maxMultiplo);
             return;
         }
 
@@ -556,10 +819,37 @@
 
         if(modo2 === "aleatorio"){
 
-            const maxSustraendo = Math.min(rangoActual.max, numero1);
-            const minSustraendo = Math.min(rangoActual.min, maxSustraendo);
+            const divisores = [];
 
-            numero2 = aleatorio(minSustraendo, maxSustraendo);
+            for(let candidato = Math.max(rangoActual.min, 1); candidato <= rangoActual.max; candidato++){
+                if(esDivisionExacta(numero1, candidato)){
+                    divisores.push(candidato);
+                }
+            }
+
+            if(divisores.length === 0){
+                const pares = [];
+
+                for(let divisor = Math.max(rangoActual.min, 1); divisor <= rangoActual.max; divisor++){
+                    for(let dividendo = rangoActual.min; dividendo <= rangoActual.max; dividendo++){
+                        if(esDivisionExacta(dividendo, divisor)){
+                            pares.push([dividendo, divisor]);
+                        }
+                    }
+                }
+
+                if(pares.length === 0){
+                    numero1 = 0;
+                    numero2 = 1;
+                }else{
+                    const elegido = pares[aleatorio(0, pares.length - 1)];
+                    numero1 = elegido[0];
+                    numero2 = elegido[1];
+                }
+            }else{
+                numero2 = divisores[aleatorio(0, divisores.length - 1)];
+            }
+
             return;
         }
 
@@ -760,7 +1050,7 @@
             linea.className = "linea-tabla" + (i < tablaIndice ? "" : " pendiente");
 
             linea.appendChild(document.createTextNode(
-                tablaNumero + " x " + (i + 1) + (i < tablaIndice
+                tablaNumero + " × " + (i + 1) + (i < tablaIndice
                     ? " = " + tablaValores[i]
                     : " = ?")
             ));
@@ -932,7 +1222,7 @@
 
         ponerTexto(
             etiquetaSesion,
-            (operacion === "suma" ? "Suma" : "Resta") +
+            nombreOperacion(operacion) +
             (sesionContrarreloj ? " · Contra reloj" : "")
         );
     }
@@ -1240,7 +1530,7 @@
                     return false;
                 }
 
-                if(sesion.operacion !== "suma" && sesion.operacion !== "resta"){
+                if(!esOperacionValida(sesion.operacion)){
                     return false;
                 }
 
@@ -1324,40 +1614,47 @@
             ? formatearTiempo(milisegundos)
             : (sesion.tiempo ? sesion.tiempo : "Sin medir");
 
-        let texto =
-            (sesion.operacion === "suma" ? "Suma" : "Resta") +
-            " · " + total + " ejer.";
+        const promedioTexto = (milisegundos !== null && total > 0)
+            ? formatearPromedio(milisegundos / total)
+            : null;
+
+        const simbolo = simboloOperacion(sesion.operacion);
+        let texto = " · " + total + " ejer.";
 
         const nombre = normalizarNombre(sesion.jugador);
 
-        if(esContrarreloj){
-
-            if(nombre){
-                texto += " · " + nombre;
-            }
-
-        }else if(aciertosSesion !== null){
+        if(!esContrarreloj && aciertosSesion !== null){
 
             const porcentaje = total === 0
                 ? 0
                 : Math.min(100, Math.round((aciertosSesion / total) * 100));
 
             texto += " · " + porcentaje + "%";
+        }
 
-            if(nombre){
-                texto += " · " + nombre;
-            }
-
-        }else if(nombre){
+        if(nombre){
             texto += " · " + nombre;
         }
 
-        if(!esContrarreloj){
-            texto += " · " + tiempoTexto;
+        const item = document.createElement("li");
+        const simboloElemento = document.createElement("span");
+        simboloElemento.className = "simbolo-estadistica";
+        simboloElemento.textContent = simbolo;
+        item.appendChild(simboloElemento);
+        item.appendChild(document.createTextNode(texto));
+
+        if(promedioTexto){
+            item.appendChild(document.createTextNode(" · "));
+            const promedio = document.createElement("span");
+            promedio.className = "tiempo-promedio";
+            promedio.textContent = promedioTexto;
+            promedio.title = "Tiempo promedio por operación";
+            item.appendChild(promedio);
         }
 
-        const item = document.createElement("li");
-        item.textContent = texto;
+        if(!esContrarreloj){
+            item.appendChild(document.createTextNode(" · " + tiempoTexto));
+        }
 
         return item;
     }
@@ -1457,7 +1754,20 @@
     }
 
     function calcularResultado(a, b){
-        return operacion === "suma" ? a + b : a - b;
+
+        if(operacion === "suma"){
+            return a + b;
+        }
+
+        if(operacion === "resta"){
+            return a - b;
+        }
+
+        if(operacion === "multiplicacion"){
+            return a * b;
+        }
+
+        return b === 0 ? 0 : a / b;
     }
 
     function ponerTexto(elemento, texto){
@@ -1479,23 +1789,45 @@
         });
     }
 
+    function siguienteOperacion(valor){
+
+        const orden = ["suma", "resta", "multiplicacion", "division"];
+        const indice = orden.indexOf(valor);
+        const siguiente = indice === -1 ? 0 : (indice + 1) % orden.length;
+
+        return orden[siguiente];
+    }
+
     function actualizarOperacion(nuevaOperacion){
 
-        operacion = nuevaOperacion;
+        operacion = esOperacionValida(nuevaOperacion) ? nuevaOperacion : "suma";
 
-        ponerTexto(operador, operacion === "suma" ? "+" : "−");
-        ponerTexto(titulo, operacion === "suma"
-            ? "➕ Aprender a Sumar"
-            : "➖ Aprender a Restar");
+        const titulos = {
+            suma: "➕ Aprender a Sumar",
+            resta: "➖ Aprender a Restar",
+            multiplicacion: "✖️ Aprender a Multiplicar",
+            division: "➗ Aprender a Dividir"
+        };
+
+        const etiquetasGrupo2 = {
+            suma: "Segundo número",
+            resta: "Número que se resta",
+            multiplicacion: "Segundo número",
+            division: "Número que divide"
+        };
+
+        ponerTexto(operador, simboloOperacion(operacion));
+        ponerTexto(signoOperacion, simboloOperacion(operacion));
+        ponerTexto(titulo, titulos[operacion] || titulos.suma);
         ponerTexto(tituloGrupo1, "Primer número");
-        ponerTexto(tituloGrupo2, operacion === "suma"
-            ? "Segundo número"
-            : "Número que se resta");
+        ponerTexto(tituloGrupo2, etiquetasGrupo2[operacion] || "Segundo número");
 
         if(btnOperacion){
 
-            btnOperacion.textContent = operacion === "suma" ? "Suma" : "Resta";
-            btnOperacion.title = "Cambiar a " + (operacion === "suma" ? "resta" : "suma");
+            const siguiente = siguienteOperacion(operacion);
+
+            btnOperacion.textContent = nombreOperacion(operacion);
+            btnOperacion.title = "Cambiar a " + nombreOperacion(siguiente).toLowerCase();
             btnOperacion.setAttribute("aria-label", btnOperacion.title);
         }
 
@@ -1619,11 +1951,37 @@
 
         }else{
 
-            numero1 = aleatorio(rangoActual.min, rangoActual.max);
-            numero2 = aleatorio(rangoActual.min, rangoActual.max);
+            if(operacion === "division"){
 
-            if(operacion === "resta" && numero1 < numero2){
-                [numero1, numero2] = [numero2, numero1];
+                const pares = [];
+
+                for(let divisor = Math.max(rangoActual.min, 1); divisor <= rangoActual.max; divisor++){
+
+                    for(let dividendo = rangoActual.min; dividendo <= rangoActual.max; dividendo++){
+
+                        if(esDivisionExacta(dividendo, divisor)){
+                            pares.push([dividendo, divisor]);
+                        }
+                    }
+                }
+
+                if(pares.length === 0){
+                    numero1 = 0;
+                    numero2 = 1;
+                }else{
+                    const elegido = pares[aleatorio(0, pares.length - 1)];
+                    numero1 = elegido[0];
+                    numero2 = elegido[1];
+                }
+
+            }else{
+
+                numero1 = aleatorio(rangoActual.min, rangoActual.max);
+                numero2 = aleatorio(rangoActual.min, rangoActual.max);
+
+                if(operacion === "resta" && numero1 < numero2){
+                    [numero1, numero2] = [numero2, numero1];
+                }
             }
         }
 
@@ -1831,6 +2189,45 @@
             valores1 = configuracion.operando1.valores;
             modo2 = configuracion.operando2.modo;
             valores2 = configuracion.operando2.valores;
+
+            if(operacion === "division" && (modo1 === "aleatorio" || modo2 === "aleatorio")){
+
+                let hayDivisiones = true;
+
+                if(modo1 === "aleatorio" && modo2 === "aleatorio"){
+                    hayDivisiones = hayDivisionExactaEntreRangos(
+                        rango.min, rango.max, rango.min, rango.max
+                    );
+                }else if(modo1 === "aleatorio"){
+                    hayDivisiones = valores2.some(function(divisor){
+                        return divisor !== 0;
+                    });
+                }else if(modo2 === "aleatorio"){
+                    hayDivisiones = valores1.every(function(dividendo){
+                        return hayDivisionExactaEnRango(
+                            dividendo, rango.min, rango.max
+                        );
+                    });
+                }
+
+                if(!hayDivisiones){
+                    aplicarConfig(true);
+                    avisoAvanzada.textContent =
+                        "No hay divisiones exactas con ese rango. Ajusta el rango o la configuración.";
+                    avisoAvanzada.className = "incorrecto";
+                    avisoInicio.textContent = "";
+                    avisoInicio.className = "aviso-inicio";
+                    return;
+                }
+            }
+        }else if(operacion === "division"){
+
+            if(!hayDivisionExactaEntreRangos(rango.min, rango.max, rango.min, rango.max)){
+                mostrarAvisoInicio(
+                    "No hay divisiones exactas en ese rango. Ajusta mínimo/máximo (ej. incluye un divisor distinto de 0)."
+                );
+                return;
+            }
         }
 
         rangoActual = rango;
@@ -2120,19 +2517,23 @@
             }
 
             if(e.key === "Tab"){
-                const botones = resultadoTabla.hidden
-                    ? [btnMostrarTabla, btnTablaSalir]
-                    : [btnTablaSiguiente, btnTablaSalirResultado];
-                const indice = botones.indexOf(document.activeElement);
+                const enfocables = obtenerEnfocables(ventanaTabla);
+
+                if(enfocables.length === 0){
+                    return;
+                }
+
+                const primero = enfocables[0];
+                const ultimo = enfocables[enfocables.length - 1];
 
                 if(e.shiftKey){
-                    if(indice <= 0){
+                    if(document.activeElement === primero || !ventanaTabla.contains(document.activeElement)){
                         e.preventDefault();
-                        btnTablaSalir.focus();
+                        ultimo.focus();
                     }
-                }else if(indice === -1 || indice === botones.length - 1){
+                }else if(document.activeElement === ultimo || !ventanaTabla.contains(document.activeElement)){
                     e.preventDefault();
-                    btnTablaSiguiente.focus();
+                    primero.focus();
                 }
 
                 return;
@@ -2290,7 +2691,7 @@
         btnOperacion.addEventListener("click", function(){
 
             guardarCamposAvanzada();
-            actualizarOperacion(operacion === "suma" ? "resta" : "suma");
+            actualizarOperacion(siguienteOperacion(operacion));
             aplicarMenu(false);
         });
     }

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark light">
-    <title>Aprender Sumas y Restas</title>
+    <title>Aprender Matemáticas</title>
     <script>
         (function(){
             let tema = "dark";
@@ -100,21 +100,25 @@
                     <span class="raya"></span>
                     <span class="raya"></span>
                 </button>
-                <button id="btnOperacion" class="btn-operacion" type="button">Suma</button>
+                <div class="selector-operacion">
+                    <button id="btnOperacion" class="btn-operacion" type="button">Suma</button>
+                    <span id="signoOperacion" class="signo-operacion" aria-hidden="true">+</span>
+                </div>
             </div>
 
-            <img src="images/iconosinbg.png" height="60" width="60" alt="Foto de Herib" class="foto-herib">
+           <img src="images/iconosinbg.png" height="60" width="60" alt="Foto de Herib" class="foto-herib">
+           <!-- <img src="images/heribAgos.png" height="60" width="150" alt="Foto de HeribAgostina" class="foto-herib">-->
             <h1 id="titulo">➕ Aprender a Sumar</h1>
 
             <div class="configuracion">
                 <label for="minimo">
                     Número mínimo:
-                    <input type="number" id="minimo" value="1" min="0" max="20" step="1">
+                    <input type="number" id="minimo" value="1" min="0" max="100" step="1">
                 </label>
 
                 <label for="maximo">
                     Número máximo:
-                    <input type="number" id="maximo" value="10" min="0" max="20" step="1">
+                    <input type="number" id="maximo" value="10" min="0" max="100" step="1">
                 </label>
 
                 <label for="cantidad">
